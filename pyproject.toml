@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "h618-torch"
+version = "0.1.0"
+description = "Faster PyTorch matrix multiplies on the Allwinner H618 (Cortex-A53): tuned NEON GEMM kernels"
+readme = "README.md"
+license = { text = "GPL-3.0-or-later" }
+requires-python = ">=3.9"
+dependencies = ["torch>=2.0"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Homepage = "https://github.com/kenedii/h618-pytorch"
+
+[project.scripts]
+h618-torch = "h618_torch.__main__:main"
+
+[tool.setuptools]
+packages = ["h618_torch"]
+
+[tool.setuptools.package-data]
+h618_torch = ["*.so", "*.dll", "*.dylib"]

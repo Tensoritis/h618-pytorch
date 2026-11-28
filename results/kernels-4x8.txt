@@ -1,0 +1,56 @@
+=== set=x1 cpus=0 threads=1
+temp before: 45179 44126 45260 45989 
+# h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+case=default threads=1
+case=layernorm D=3 err=1.86e-07 ok=1
+case=layernorm D=4 err=1.76e-07 ok=1
+case=layernorm D=5 err=1.78e-07 ok=1
+case=layernorm D=127 err=3.69e-07 ok=1
+case=layernorm D=197 err=2.68e-07 ok=1
+case=layernorm D=512 err=4.91e-07 ok=1
+case=layernorm D=514 err=4.20e-07 ok=1
+case=gemm prec=f32 path=uncached M=1 N=1024 K=1024 threads=1 ms=13.1732 gflops=0.159 err=1.69e-07
+case=gemm prec=f32 path=uncached M=4 N=1024 K=1024 threads=1 ms=13.9845 gflops=0.600 err=2.45e-07
+case=gemm prec=f32 path=uncached M=32 N=1024 K=1024 threads=1 ms=30.7252 gflops=2.184 err=3.02e-07
+case=gemm prec=f32 path=uncached M=128 N=1024 K=1024 threads=1 ms=89.4081 gflops=3.002 err=3.02e-07
+case=gemm prec=f32 path=cached M=1 N=1024 K=1024 threads=1 ms=2.5923 gflops=0.809 err=1.69e-07
+case=gemm prec=f32 path=cached M=4 N=1024 K=1024 threads=1 ms=2.7453 gflops=3.056 err=2.45e-07
+case=gemm prec=f32 path=cached M=32 N=1024 K=1024 threads=1 ms=18.5615 gflops=3.615 err=3.02e-07
+case=gemm prec=f32 path=cached M=128 N=1024 K=1024 threads=1 ms=77.5950 gflops=3.459 err=3.02e-07
+case=gemm prec=f16 path=uncached M=1 N=1024 K=1024 threads=1 ms=6.0771 gflops=0.345 err=1.36e-07
+case=gemm prec=f16 path=uncached M=4 N=1024 K=1024 threads=1 ms=7.0425 gflops=1.191 err=2.71e-07
+case=gemm prec=f16 path=uncached M=32 N=1024 K=1024 threads=1 ms=23.4366 gflops=2.863 err=2.71e-07
+case=gemm prec=f16 path=uncached M=128 N=1024 K=1024 threads=1 ms=81.9553 gflops=3.275 err=2.71e-07
+case=gemm prec=f16 path=cached M=1 N=1024 K=1024 threads=1 ms=2.5875 gflops=0.811 err=1.36e-07
+case=gemm prec=f16 path=cached M=4 N=1024 K=1024 threads=1 ms=2.7869 gflops=3.010 err=2.71e-07
+case=gemm prec=f16 path=cached M=32 N=1024 K=1024 threads=1 ms=18.6390 gflops=3.600 err=2.71e-07
+case=gemm prec=f16 path=cached M=128 N=1024 K=1024 threads=1 ms=77.9042 gflops=3.446 err=2.71e-07
+temp after: 46394 47528 48986 47042 
+=== set=x4 cpus=0-3 threads=4
+temp before: 44612 44045 44855 45503 
+# h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+case=default threads=1
+case=layernorm D=3 err=1.86e-07 ok=1
+case=layernorm D=4 err=1.76e-07 ok=1
+case=layernorm D=5 err=1.78e-07 ok=1
+case=layernorm D=127 err=3.69e-07 ok=1
+case=layernorm D=197 err=2.68e-07 ok=1
+case=layernorm D=512 err=4.91e-07 ok=1
+case=layernorm D=514 err=4.20e-07 ok=1
+case=gemm prec=f32 path=uncached M=1 N=1024 K=1024 threads=4 ms=5.7561 gflops=0.364 err=1.69e-07
+case=gemm prec=f32 path=uncached M=4 N=1024 K=1024 threads=4 ms=4.9921 gflops=1.680 err=2.45e-07
+case=gemm prec=f32 path=uncached M=32 N=1024 K=1024 threads=4 ms=9.7435 gflops=6.888 err=3.02e-07
+case=gemm prec=f32 path=uncached M=128 N=1024 K=1024 threads=4 ms=26.5130 gflops=10.125 err=3.02e-07
+case=gemm prec=f32 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9990 gflops=2.099 err=1.69e-07
+case=gemm prec=f32 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0291 gflops=8.152 err=2.45e-07
+case=gemm prec=f32 path=cached M=32 N=1024 K=1024 threads=4 ms=6.2552 gflops=10.729 err=3.02e-07
+case=gemm prec=f32 path=cached M=128 N=1024 K=1024 threads=4 ms=23.1585 gflops=11.591 err=3.02e-07
+case=gemm prec=f16 path=uncached M=1 N=1024 K=1024 threads=4 ms=3.4436 gflops=0.609 err=1.36e-07
+case=gemm prec=f16 path=uncached M=4 N=1024 K=1024 threads=4 ms=2.8990 gflops=2.894 err=2.71e-07
+case=gemm prec=f16 path=uncached M=32 N=1024 K=1024 threads=4 ms=7.5095 gflops=8.936 err=2.71e-07
+case=gemm prec=f16 path=uncached M=128 N=1024 K=1024 threads=4 ms=24.1183 gflops=11.130 err=2.71e-07
+case=gemm prec=f16 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9861 gflops=2.127 err=1.36e-07
+case=gemm prec=f16 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0203 gflops=8.222 err=2.71e-07
+case=gemm prec=f16 path=cached M=32 N=1024 K=1024 threads=4 ms=6.3571 gflops=10.556 err=2.71e-07
+case=gemm prec=f16 path=cached M=128 N=1024 K=1024 threads=4 ms=23.0941 gflops=11.624 err=2.71e-07
+temp after: 46799 46718 50930 47771

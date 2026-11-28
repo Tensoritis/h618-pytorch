@@ -1,0 +1,30 @@
+# build output of csrc/ (rebuild with `sh csrc/build.sh`, it is not source)
+csrc/*.dll
+csrc/*.so
+csrc/*.dylib
+csrc/*.o
+csrc/h618_test
+csrc/h618_stress
+csrc/bench_kernels
+csrc/h618_test.exe
+build/
+dist/
+*.egg-info/
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# model blobs and run artifacts
+*.nb
+*.wpack
+*.dat
+output_*.txt
+sample.txt
+
+# editor / OS noise
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

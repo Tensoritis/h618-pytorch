@@ -1,0 +1,56 @@
+=== set=x1 cpus=0 threads=1
+temp before: 44612 43883 45260 45341 
+# h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+case=default threads=1
+case=layernorm D=3 err=1.86e-07 ok=1
+case=layernorm D=4 err=1.76e-07 ok=1
+case=layernorm D=5 err=1.78e-07 ok=1
+case=layernorm D=127 err=3.69e-07 ok=1
+case=layernorm D=197 err=2.68e-07 ok=1
+case=layernorm D=512 err=4.91e-07 ok=1
+case=layernorm D=514 err=4.20e-07 ok=1
+case=gemm prec=f32 path=uncached M=1 N=1024 K=1024 threads=1 ms=13.2082 gflops=0.159 err=1.69e-07
+case=gemm prec=f32 path=uncached M=4 N=1024 K=1024 threads=1 ms=14.0279 gflops=0.598 err=2.45e-07
+case=gemm prec=f32 path=uncached M=32 N=1024 K=1024 threads=1 ms=26.8733 gflops=2.497 err=8.68e-07
+case=gemm prec=f32 path=uncached M=128 N=1024 K=1024 threads=1 ms=70.6923 gflops=3.797 err=8.68e-07
+case=gemm prec=f32 path=cached M=1 N=1024 K=1024 threads=1 ms=2.5994 gflops=0.807 err=1.69e-07
+case=gemm prec=f32 path=cached M=4 N=1024 K=1024 threads=1 ms=2.7498 gflops=3.051 err=2.45e-07
+case=gemm prec=f32 path=cached M=32 N=1024 K=1024 threads=1 ms=15.3146 gflops=4.382 err=8.68e-07
+case=gemm prec=f32 path=cached M=128 N=1024 K=1024 threads=1 ms=59.9706 gflops=4.476 err=8.68e-07
+case=gemm prec=f16 path=uncached M=1 N=1024 K=1024 threads=1 ms=5.9147 gflops=0.355 err=1.36e-07
+case=gemm prec=f16 path=uncached M=4 N=1024 K=1024 threads=1 ms=6.9178 gflops=1.213 err=2.71e-07
+case=gemm prec=f16 path=uncached M=32 N=1024 K=1024 threads=1 ms=19.3850 gflops=3.462 err=7.84e-07
+case=gemm prec=f16 path=uncached M=128 N=1024 K=1024 threads=1 ms=62.9745 gflops=4.263 err=7.84e-07
+case=gemm prec=f16 path=cached M=1 N=1024 K=1024 threads=1 ms=2.5857 gflops=0.811 err=1.36e-07
+case=gemm prec=f16 path=cached M=4 N=1024 K=1024 threads=1 ms=2.7815 gflops=3.016 err=2.71e-07
+case=gemm prec=f16 path=cached M=32 N=1024 K=1024 threads=1 ms=15.2437 gflops=4.402 err=7.84e-07
+case=gemm prec=f16 path=cached M=128 N=1024 K=1024 threads=1 ms=59.2626 gflops=4.530 err=7.84e-07
+temp after: 45908 46313 48986 46718 
+=== set=x4 cpus=0-3 threads=4
+temp before: 45098 43964 45017 45422 
+# h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+case=default threads=1
+case=layernorm D=3 err=1.86e-07 ok=1
+case=layernorm D=4 err=1.76e-07 ok=1
+case=layernorm D=5 err=1.78e-07 ok=1
+case=layernorm D=127 err=3.69e-07 ok=1
+case=layernorm D=197 err=2.68e-07 ok=1
+case=layernorm D=512 err=4.91e-07 ok=1
+case=layernorm D=514 err=4.20e-07 ok=1
+case=gemm prec=f32 path=uncached M=1 N=1024 K=1024 threads=4 ms=5.8128 gflops=0.361 err=1.69e-07
+case=gemm prec=f32 path=uncached M=4 N=1024 K=1024 threads=4 ms=5.0212 gflops=1.671 err=2.45e-07
+case=gemm prec=f32 path=uncached M=32 N=1024 K=1024 threads=4 ms=8.6415 gflops=7.766 err=8.68e-07
+case=gemm prec=f32 path=uncached M=128 N=1024 K=1024 threads=4 ms=20.7286 gflops=12.950 err=8.68e-07
+case=gemm prec=f32 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9897 gflops=2.119 err=1.69e-07
+case=gemm prec=f32 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0288 gflops=8.154 err=2.45e-07
+case=gemm prec=f32 path=cached M=32 N=1024 K=1024 threads=4 ms=4.3909 gflops=15.284 err=8.68e-07
+case=gemm prec=f32 path=cached M=128 N=1024 K=1024 threads=4 ms=16.1595 gflops=16.612 err=8.68e-07
+case=gemm prec=f16 path=uncached M=1 N=1024 K=1024 threads=4 ms=3.4479 gflops=0.608 err=1.36e-07
+case=gemm prec=f16 path=uncached M=4 N=1024 K=1024 threads=4 ms=2.9018 gflops=2.891 err=2.71e-07
+case=gemm prec=f16 path=uncached M=32 N=1024 K=1024 threads=4 ms=6.3075 gflops=10.640 err=7.84e-07
+case=gemm prec=f16 path=uncached M=128 N=1024 K=1024 threads=4 ms=17.8981 gflops=14.998 err=7.84e-07
+case=gemm prec=f16 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9932 gflops=2.111 err=1.36e-07
+case=gemm prec=f16 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0265 gflops=8.172 err=2.71e-07
+case=gemm prec=f16 path=cached M=32 N=1024 K=1024 threads=4 ms=4.3326 gflops=15.489 err=7.84e-07
+case=gemm prec=f16 path=cached M=128 N=1024 K=1024 threads=4 ms=15.6455 gflops=17.157 err=7.84e-07
+temp after: 46394 46232 51902 46880

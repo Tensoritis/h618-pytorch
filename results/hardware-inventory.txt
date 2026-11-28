@@ -1,0 +1,287 @@
+# Read-only hardware inventory of the test board (Orange Pi Zero3). Trimmed to the parts
+# that matter here: network modules, the address map and compiler flags are left out.
+
+=== model
+OrangePi Zero3 
+xunlong,orangepi-zero3 allwinner,sun50i-h618
+
+=== every device-tree node that has a compatible string (path | compatible | status)
+ | xunlong,orangepi-zero3 allwinner,sun50i-h618 | default
+/connector | hdmi-connector | default
+/cpus/cpu@0 | arm,cortex-a53 | default
+/cpus/cpu@1 | arm,cortex-a53 | default
+/cpus/cpu@2 | arm,cortex-a53 | default
+/cpus/cpu@3 | arm,cortex-a53 | default
+/cpus/l2-cache | cache | default
+/display-engine | allwinner,sun50i-h6-display-engine | okay
+/leds | gpio-leds | default
+/opp-table-cpu | allwinner,sun50i-h616-operating-points | default
+/osc24M-clk | fixed-clock | default
+/pmu | arm,cortex-a53-pmu | default
+/psci | arm,psci-0.2 | default
+/regulator-usb1-vbus | regulator-fixed | okay
+/soc/adc@5070000 | allwinner,sun50i-h616-gpadc allwinner,sun20i-d1-gpadc | disabled
+/soc/addr-mgt | allwinner,sunxi-addr_mgt | okay
+/soc/ahub-i2s1@5097000 | allwinner,sunxi-ahub-daudio | disabled
+/soc/ahub-i2s2@5097000 | allwinner,sunxi-ahub-daudio | disabled
+/soc/ahub-i2s3@5097000 | allwinner,sunxi-ahub-daudio | disabled
+/soc/ahub1_mach | allwinner,sunxi-snd-mach | okay
+/soc/ahub1_plat | allwinner,sunxi-snd-plat-ahub | okay
+/soc/ahub_dam_mach | allwinner,sunxi-snd-mach | disabled
+/soc/ahub_dam_plat@5097000 | allwinner,sunxi-snd-plat-ahub_dam | okay
+/soc/bus@1000000/clock@8000 | allwinner,sun50i-h616-de33-clk | default
+/soc/bus@1000000 | allwinner,sun50i-h616-de33 allwinner,sun50i-a64-de2 | default
+/soc/bus@1000000/mixer@100000 | allwinner,sun50i-h616-de33-mixer-0 | default
+/soc/clock@3001000 | allwinner,sun50i-h616-ccu | default
+/soc/clock@7010000 | allwinner,sun50i-h616-r-ccu | default
+/soc/codec@05096000 | allwinner,sun50i-h616-codec | okay
+/soc | simple-bus | default
+/soc/crypto@1904000 | allwinner,sun50i-h616-crypto | default
+/soc/dma-controller@3002000 | allwinner,sun50i-h616-dma allwinner,sun50i-a100-dma | default
+/soc/dump_reg@20000 | allwinner,sunxi-dump-reg | okay
+/soc/efuse@3006000 | allwinner,sun50i-h616-sid allwinner,sun50i-a64-sid | default
+/soc/ethernet@5020000 | allwinner,sun50i-h616-emac0 allwinner,sun50i-a64-emac | okay
+/soc/ethernet@5020000/mdio | snps,dwmac-mdio | default
+/soc/ethernet@5030000 | allwinner,sunxi-gmac | disabled
+/soc/ethernet@5030000/mdio | ethernet-phy-ieee802.3-c22 | default
+/soc/gpu@1800000 | allwinner,sun50i-h616-mali arm,mali-bifrost | okay
+/soc/hdmi-phy@6010000 | allwinner,sun50i-h616-hdmi-phy | default
+/soc/hdmi@6000000 | allwinner,sun50i-h616-dw-hdmi allwinner,sun50i-h6-dw-hdmi | okay
+/soc/i2c@5002000 | allwinner,sun50i-h616-i2c allwinner,sun8i-v536-i2c allwinner,sun6i-a31-i2c | disabled
+/soc/i2c@5002400 | allwinner,sun50i-h616-i2c allwinner,sun8i-v536-i2c allwinner,sun6i-a31-i2c | disabled
+/soc/i2c@5002800 | allwinner,sun50i-h616-i2c allwinner,sun8i-v536-i2c allwinner,sun6i-a31-i2c | disabled
+/soc/i2c@5002c00 | allwinner,sun50i-h616-i2c allwinner,sun8i-v536-i2c allwinner,sun6i-a31-i2c | disabled
+/soc/i2c@5003000 | allwinner,sun50i-h616-i2c allwinner,sun8i-v536-i2c allwinner,sun6i-a31-i2c | disabled
+/soc/i2c@7081400 | allwinner,sun50i-h616-i2c allwinner,sun8i-v536-i2c allwinner,sun6i-a31-i2c | okay
+/soc/i2c@7081400/pmic@36 | x-powers,axp313a | default
+/soc/interrupt-controller@3021000 | arm,gic-400 | default
+/soc/interrupt-controller@7010320 | allwinner,sun50i-h616-nmi allwinner,sun9i-a80-nmi | default
+/soc/iommu@30f0000 | allwinner,sun50i-h616-iommu allwinner,sun50i-h6-iommu | default
+/soc/ir@7040000 | allwinner,sun50i-h616-ir allwinner,sun6i-a31-ir | disabled
+/soc/lcd-controller@6515000 | allwinner,sun50i-h6-tcon-tv allwinner,sun8i-r40-tcon-tv | default
+/soc/lradc@5070800 | allwinner,sun50i-h616-lradc allwinner,sun50i-r329-lradc | disabled
+/soc/mmc@4020000 | allwinner,sun50i-h616-mmc allwinner,sun50i-a100-mmc | okay
+/soc/mmc@4021000 | allwinner,sun50i-h616-mmc allwinner,sun50i-a100-mmc | okay
+/soc/mmc@4022000 | allwinner,sun50i-h616-emmc allwinner,sun50i-a100-emmc | disabled
+/soc/phy@5100400 | allwinner,sun50i-h616-usb-phy | okay
+/soc/pinctrl@300b000 | allwinner,sun50i-h616-pinctrl | default
+/soc/pinctrl@7022000 | allwinner,sun50i-h616-r-pinctrl | default
+/soc/power-controller@7010250 | allwinner,sun50i-h616-prcm-ppu | default
+/soc/rsb@7083000 | allwinner,sun50i-h616-rsb allwinner,sun8i-a23-rsb | disabled
+/soc/rtc@7000000 | allwinner,sun50i-h616-rtc | default
+/soc/serial@5000000 | snps,dw-apb-uart | okay
+/soc/serial@5000400 | snps,dw-apb-uart | disabled
+/soc/serial@5000800 | snps,dw-apb-uart | disabled
+/soc/serial@5000c00 | snps,dw-apb-uart | disabled
+/soc/serial@5001000 | snps,dw-apb-uart | disabled
+/soc/serial@5001400 | snps,dw-apb-uart | disabled
+/soc/spdif@5093000 | allwinner,sun50i-h616-spdif | disabled
+/soc/spi@5010000 | allwinner,sun50i-h616-spi allwinner,sun8i-h3-spi | okay
+/soc/spi@5010000/flash@0 | jedec,spi-nor | default
+/soc/spi@5011000 | allwinner,sun50i-h616-spi allwinner,sun8i-h3-spi | okay
+/soc/spi@5011000/display@0 | ilitek,ili9341 | default
+/soc/sunxi-info | allwinner,sun50i-h616-sys-info | okay
+/soc/syscon@3000000 | allwinner,sun50i-h616-system-control | default
+/soc/syscon@3000000/sram@100000 | mmio-sram | default
+/soc/syscon@3000000/sram@1a00000 | mmio-sram | default
+/soc/syscon@3000000/sram@28000 | mmio-sram | default
+/soc/tcon-top@6510000 | allwinner,sun50i-h6-tcon-top | default
+/soc/thermal-sensor@5070400 | allwinner,sun50i-h616-ths | default
+/soc/usb@5100000 | allwinner,sun50i-h616-musb allwinner,sun8i-h3-musb | okay
+/soc/usb@5101000 | allwinner,sun50i-h616-ehci generic-ehci | disabled
+/soc/usb@5101400 | allwinner,sun50i-h616-ohci generic-ohci | disabled
+/soc/usb@5200000 | allwinner,sun50i-h616-ehci generic-ehci | okay
+/soc/usb@5200400 | allwinner,sun50i-h616-ohci generic-ohci | okay
+/soc/usb@5310000 | allwinner,sun50i-h616-ehci generic-ehci | okay
+/soc/usb@5310400 | allwinner,sun50i-h616-ohci generic-ohci | okay
+/soc/usb@5311000 | allwinner,sun50i-h616-ehci generic-ehci | okay
+/soc/usb@5311400 | allwinner,sun50i-h616-ohci generic-ohci | okay
+/soc/video-codec@1c0e000 | allwinner,sun50i-h616-video-engine | default
+/soc/watchdog@30090a0 | allwinner,sun50i-h616-wdt allwinner,sun6i-a31-wdt | default
+/timer | arm,armv8-timer | default
+/vcc-wifi-io | regulator-fixed | default
+/vcc33-wifi | regulator-fixed | default
+/vcc5v | regulator-fixed | default
+/wifi-pwrseq | mmc-pwrseq-simple | default
+
+=== AI-looking names in the device tree
+none
+
+=== platform devices and their drivers
+0.dump_reg -> dump_reg
+100000.sram -> 
+1000000.bus -> sun50i-de2-bus
+1008000.clock -> sunxi-de2-clks
+1100000.mixer -> sun8i-mixer
+1800000.gpu -> panfrost
+1904000.crypto -> sun8i-ce
+1a00000.sram -> 
+1c0e000.video-codec -> cedrus
+28000.sram -> 
+3000000.syscon -> sunxi-sram
+3001000.clock -> sun50i-h616-ccu
+3002000.dma-controller -> sun6i-dma
+3006000.efuse -> eeprom-sunxi-sid
+30090a0.watchdog -> sunxi-wdt
+300b000.pinctrl -> sun50i-h616-pinctrl
+30f0000.iommu -> sun50i-iommu
+4020000.mmc -> sunxi-mmc
+4021000.mmc -> sunxi-mmc
+5000000.serial -> dw-apb-uart
+5010000.spi -> sun6i-spi
+5011000.spi -> sun6i-spi
+5020000.ethernet -> dwmac-sun8i
+5070400.thermal-sensor -> sun8i-thermal
+5096000.codec -> sun50i-h616-codec
+5097000.ahub_dam_plat -> sunxi-snd-plat-ahub_dam
+5100000.usb -> musb-sunxi
+5100400.phy -> sun4i-usb-phy
+5200000.usb -> ehci-platform
+5200400.usb -> ohci-platform
+5310000.usb -> ehci-platform
+5310400.usb -> ohci-platform
+5311000.usb -> ehci-platform
+5311400.usb -> ohci-platform
+6000000.hdmi -> sun8i-dw-hdmi
+6010000.hdmi-phy -> sun8i-hdmi-phy
+6510000.tcon-top -> sun8i-tcon-top
+6515000.lcd-controller -> sun4i-tcon
+7000000.rtc -> sun6i-rtc
+7010000.clock -> sun50i-h6-r-ccu
+7010250.power-controller -> sun50i-h6-prcm-ppu
+7022000.pinctrl -> sun50i-h616-r-pinctrl
+7081400.i2c -> mv64xxx_i2c
+Fixed MDIO bus.0 -> 
+alarmtimer.0.auto -> alarmtimer
+axp20x-regulator.0 -> axp20x-regulator
+axp313a-pek -> 
+connector -> display-connector
+cpufreq-dt -> cpufreq-dt
+display-engine -> sun4i-drm
+dw-hdmi-cec.2.auto -> dw-hdmi-cec
+dw-hdmi-i2s-audio.1.auto -> dw-hdmi-i2s-audio
+hdmi-audio-codec.5.auto -> hdmi-audio-codec
+leds -> leds-gpio
+musb-hdrc.4.auto -> musb-hdrc
+opp-table-cpu -> 
+pmu -> armv8-pmu
+psci -> 
+psci-cpuidle -> 
+reg-dummy -> reg-dummy
+regulator-usb1-vbus -> reg-fixed-voltage
+regulatory.0 -> 
+serial8250 -> serial8250
+snd-soc-dummy -> snd-soc-dummy
+soc -> simple-pm-bus
+soc:addr-mgt -> sunxi-addr-mgt
+soc:ahub1_mach -> sunxi-snd-mach
+soc:ahub1_plat -> sunxi-snd-plat-ahub
+soc:sunxi-info -> sunxi_info
+sun50i-cpufreq-nvmem -> sun50i-cpufreq-nvmem
+timer -> 
+unisoc_wifi -> unisoc_wifi
+usb_phy_generic.3.auto -> usb_phy_generic
+uwe_bsp.0 -> uwe_bsp
+vcc-wifi-io -> reg-fixed-voltage
+vcc33-wifi -> reg-fixed-voltage
+vcc5v -> reg-fixed-voltage
+wifi-pwrseq -> pwrseq_simple
+
+=== accelerator-related modules shipped with this kernel
+kernel/drivers/gpu/drm/lima/lima.ko
+kernel/drivers/gpu/drm/etnaviv/etnaviv.ko
+kernel/drivers/gpu/drm/panfrost/panfrost.ko
+kernel/drivers/staging/media/sunxi/cedrus/sunxi-cedrus.ko
+
+=== kernel config
+CONFIG_PERF_EVENTS=y
+CONFIG_KERNEL_MODE_NEON=y
+# CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE is not set
+# CONFIG_CPU_FREQ_DEFAULT_GOV_POWERSAVE is not set
+# CONFIG_CPU_FREQ_DEFAULT_GOV_USERSPACE is not set
+CONFIG_CPU_FREQ_DEFAULT_GOV_ONDEMAND=y
+# CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE is not set
+# CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL is not set
+CONFIG_TRANSPARENT_HUGEPAGE=y
+# CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS is not set
+CONFIG_TRANSPARENT_HUGEPAGE_MADVISE=y
+# CONFIG_TRANSPARENT_HUGEPAGE_NEVER is not set
+CONFIG_DRM_ETNAVIV=m
+CONFIG_DRM_ETNAVIV_THERMAL=y
+CONFIG_DRM_LIMA=m
+CONFIG_DRM_PANFROST=m
+# CONFIG_DRM_ACCEL is not set
+CONFIG_ARM_PMU=y
+CONFIG_ARM_PMUV3=y
+# CONFIG_TEE is not set
+CONFIG_HUGETLBFS=y
+
+=== GPU
+-- /sys/class/drm/card0
+DRIVER=sun4i-drm
+OF_NAME=display-engine
+OF_FULLNAME=/display-engine
+OF_COMPATIBLE_0=allwinner,sun50i-h6-display-engine
+OF_COMPATIBLE_N=1
+MODALIAS=of:Ndisplay-engineT(null)Callwinner,sun50i-h6-display-engine
+-- /sys/class/drm/card0-HDMI-A-1
+MAJOR=226
+MINOR=0
+DEVNAME=dri/card0
+DEVTYPE=drm_minor
+-- /sys/class/drm/card1
+DRIVER=panfrost
+OF_NAME=gpu
+OF_FULLNAME=/soc/gpu@1800000
+OF_COMPATIBLE_0=allwinner,sun50i-h616-mali
+OF_COMPATIBLE_1=arm,mali-bifrost
+OF_COMPATIBLE_N=2
+MODALIAS=of:NgpuT(null)Callwinner,sun50i-h616-maliCarm,mali-bifrost
+-- /sys/class/drm/renderD128
+DRIVER=panfrost
+OF_NAME=gpu
+OF_FULLNAME=/soc/gpu@1800000
+OF_COMPATIBLE_0=allwinner,sun50i-h616-mali
+OF_COMPATIBLE_1=arm,mali-bifrost
+OF_COMPATIBLE_N=2
+MODALIAS=of:NgpuT(null)Callwinner,sun50i-h616-maliCarm,mali-bifrost
+total 0
+drwxr-xr-x 2 root root        100 Feb  1  2026 by-path
+crw-rw---- 1 root video  226,   0 Feb  1  2026 card0
+crw-rw---- 1 root video  226,   1 Feb  1  2026 card1
+crw-rw---- 1 root render 226, 128 Feb  1  2026 renderD128
+uid=1000(dietpi) gid=1000(dietpi) groups=1000(dietpi)
+this user can NOT open the render node (needs the render group)
+-- userspace GPU libraries
+libEGL.so.1
+libEGL.so.1.1.0
+libEGL_mesa.so.0
+libEGL_mesa.so.0.0.0
+libgbm.so.1
+libgbm.so.1.0.0
+panfrost_dri.so
+sun4i-drm_dri.so
+
+=== cpu caches as the kernel reports them
+L1 Data size=32K ways=4 sets=128 line=64 shared=0
+L1 Instruction size=32K ways=2 sets=256 line=64 shared=0
+L2 Unified size=256K ways=16 sets=256 line=64 shared=0-3
+
+=== cpu frequency steps and thermal limits
+480000 720000 936000 1008000 1104000 1200000 1320000 1416000 
+schedutil
+gpu-thermal: critical=110000 
+ve-thermal: critical=110000 
+cpu-thermal: passive=60000 passive=70000 critical=110000 
+ddr-thermal: critical=110000
+
+=== torch build
+PyTorch built with:
+  - GCC 13.3
+  - Intel(R) MKL-DNN v3.13.3 (Git Hash b38f97eb6f2173513112f15a0481750b8a66e901)
+  - OpenMP 201511 (a.k.a. OpenMP 4.5)
+  - NNPACK is enabled
+  - CPU capability usage: DEFAULT
+  - Build settings: BLAS_INFO=open
+ TORCH_VERSION=2.15.0
+ USE_NNPACK=ON

@@ -1,0 +1,168 @@
+=== set=kc128 cpus=0-3 threads=4
+temp before: 44855 43640 44855 45341 
+# h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+case=default threads=1
+case=layernorm D=3 err=1.86e-07 ok=1
+case=layernorm D=4 err=1.76e-07 ok=1
+case=layernorm D=5 err=1.78e-07 ok=1
+case=layernorm D=127 err=3.69e-07 ok=1
+case=layernorm D=197 err=2.68e-07 ok=1
+case=layernorm D=512 err=4.91e-07 ok=1
+case=layernorm D=514 err=4.20e-07 ok=1
+case=gemm prec=f32 path=uncached M=1 N=1024 K=1024 threads=4 ms=7.3087 gflops=0.287 err=1.27e-07
+case=gemm prec=f32 path=uncached M=4 N=1024 K=1024 threads=4 ms=7.1924 gflops=1.166 err=2.30e-07
+case=gemm prec=f32 path=uncached M=32 N=1024 K=1024 threads=4 ms=10.2631 gflops=6.539 err=8.68e-07
+case=gemm prec=f32 path=uncached M=128 N=1024 K=1024 threads=4 ms=23.3182 gflops=11.512 err=8.68e-07
+case=gemm prec=f32 path=cached M=1 N=1024 K=1024 threads=4 ms=2.6714 gflops=0.785 err=1.27e-07
+case=gemm prec=f32 path=cached M=4 N=1024 K=1024 threads=4 ms=1.1580 gflops=7.244 err=2.30e-07
+case=gemm prec=f32 path=cached M=32 N=1024 K=1024 threads=4 ms=4.4400 gflops=15.115 err=8.68e-07
+case=gemm prec=f32 path=cached M=128 N=1024 K=1024 threads=4 ms=17.6948 gflops=15.170 err=8.68e-07
+case=gemm prec=f16 path=uncached M=1 N=1024 K=1024 threads=4 ms=3.7940 gflops=0.553 err=1.50e-07
+case=gemm prec=f16 path=uncached M=4 N=1024 K=1024 threads=4 ms=3.9138 gflops=2.143 err=1.70e-07
+case=gemm prec=f16 path=uncached M=32 N=1024 K=1024 threads=4 ms=6.9166 gflops=9.703 err=7.84e-07
+case=gemm prec=f16 path=uncached M=128 N=1024 K=1024 threads=4 ms=19.1387 gflops=14.026 err=7.84e-07
+case=gemm prec=f16 path=cached M=1 N=1024 K=1024 threads=4 ms=2.6228 gflops=0.800 err=1.50e-07
+case=gemm prec=f16 path=cached M=4 N=1024 K=1024 threads=4 ms=1.1567 gflops=7.252 err=1.70e-07
+case=gemm prec=f16 path=cached M=32 N=1024 K=1024 threads=4 ms=4.3081 gflops=15.577 err=7.84e-07
+case=gemm prec=f16 path=cached M=128 N=1024 K=1024 threads=4 ms=17.0150 gflops=15.776 err=7.84e-07
+temp after: 46799 46232 50444 47123 
+=== set=kc384 cpus=0-3 threads=4
+temp before: 44855 43964 44693 45179 
+# h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+case=default threads=1
+case=layernorm D=3 err=1.86e-07 ok=1
+case=layernorm D=4 err=1.76e-07 ok=1
+case=layernorm D=5 err=1.78e-07 ok=1
+case=layernorm D=127 err=3.69e-07 ok=1
+case=layernorm D=197 err=2.68e-07 ok=1
+case=layernorm D=512 err=4.91e-07 ok=1
+case=layernorm D=514 err=4.20e-07 ok=1
+case=gemm prec=f32 path=uncached M=1 N=1024 K=1024 threads=4 ms=5.7842 gflops=0.363 err=2.59e-07
+case=gemm prec=f32 path=uncached M=4 N=1024 K=1024 threads=4 ms=5.6787 gflops=1.477 err=3.26e-07
+case=gemm prec=f32 path=uncached M=32 N=1024 K=1024 threads=4 ms=9.0865 gflops=7.386 err=8.68e-07
+case=gemm prec=f32 path=uncached M=128 N=1024 K=1024 threads=4 ms=20.3107 gflops=13.216 err=8.68e-07
+case=gemm prec=f32 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9807 gflops=2.138 err=2.59e-07
+case=gemm prec=f32 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0355 gflops=8.101 err=3.26e-07
+case=gemm prec=f32 path=cached M=32 N=1024 K=1024 threads=4 ms=4.4301 gflops=15.148 err=8.68e-07
+case=gemm prec=f32 path=cached M=128 N=1024 K=1024 threads=4 ms=15.6075 gflops=17.199 err=8.68e-07
+case=gemm prec=f16 path=uncached M=1 N=1024 K=1024 threads=4 ms=3.6604 gflops=0.573 err=1.60e-07
+case=gemm prec=f16 path=uncached M=4 N=1024 K=1024 threads=4 ms=3.5557 gflops=2.359 err=3.43e-07
+case=gemm prec=f16 path=uncached M=32 N=1024 K=1024 threads=4 ms=6.8723 gflops=9.765 err=7.84e-07
+case=gemm prec=f16 path=uncached M=128 N=1024 K=1024 threads=4 ms=17.7922 gflops=15.087 err=7.84e-07
+case=gemm prec=f16 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9915 gflops=2.115 err=1.60e-07
+case=gemm prec=f16 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0541 gflops=7.958 err=3.43e-07
+case=gemm prec=f16 path=cached M=32 N=1024 K=1024 threads=4 ms=4.3305 gflops=15.497 err=7.84e-07
+case=gemm prec=f16 path=cached M=128 N=1024 K=1024 threads=4 ms=15.1853 gflops=17.677 err=7.84e-07
+temp after: 46961 47690 55304 47609 
+=== set=kc512 cpus=0-3 threads=4
+temp before: 44774 43559 45179 45098 
+# h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+case=default threads=1
+case=layernorm D=3 err=1.86e-07 ok=1
+case=layernorm D=4 err=1.76e-07 ok=1
+case=layernorm D=5 err=1.78e-07 ok=1
+case=layernorm D=127 err=3.69e-07 ok=1
+case=layernorm D=197 err=2.68e-07 ok=1
+case=layernorm D=512 err=4.91e-07 ok=1
+case=layernorm D=514 err=4.20e-07 ok=1
+case=gemm prec=f32 path=uncached M=1 N=1024 K=1024 threads=4 ms=6.2434 gflops=0.336 err=2.31e-07
+case=gemm prec=f32 path=uncached M=4 N=1024 K=1024 threads=4 ms=6.1748 gflops=1.359 err=4.47e-07
+case=gemm prec=f32 path=uncached M=32 N=1024 K=1024 threads=4 ms=9.6701 gflops=6.940 err=8.68e-07
+case=gemm prec=f32 path=uncached M=128 N=1024 K=1024 threads=4 ms=21.6830 gflops=12.380 err=8.68e-07
+case=gemm prec=f32 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9672 gflops=2.168 err=2.31e-07
+case=gemm prec=f32 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0159 gflops=8.258 err=4.47e-07
+case=gemm prec=f32 path=cached M=32 N=1024 K=1024 threads=4 ms=4.6224 gflops=14.518 err=8.68e-07
+case=gemm prec=f32 path=cached M=128 N=1024 K=1024 threads=4 ms=16.8715 gflops=15.911 err=8.68e-07
+case=gemm prec=f16 path=uncached M=1 N=1024 K=1024 threads=4 ms=3.9626 gflops=0.529 err=2.25e-07
+case=gemm prec=f16 path=uncached M=4 N=1024 K=1024 threads=4 ms=3.9340 gflops=2.132 err=4.58e-07
+case=gemm prec=f16 path=uncached M=32 N=1024 K=1024 threads=4 ms=7.3018 gflops=9.191 err=7.84e-07
+case=gemm prec=f16 path=uncached M=128 N=1024 K=1024 threads=4 ms=19.2645 gflops=13.934 err=7.84e-07
+case=gemm prec=f16 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9655 gflops=2.172 err=2.25e-07
+case=gemm prec=f16 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0467 gflops=8.014 err=4.58e-07
+case=gemm prec=f16 path=cached M=32 N=1024 K=1024 threads=4 ms=4.6615 gflops=14.397 err=7.84e-07
+case=gemm prec=f16 path=cached M=128 N=1024 K=1024 threads=4 ms=16.9823 gflops=15.807 err=7.84e-07
+temp after: 47771 44450 48095 46070 
+=== set=nc256 cpus=0-3 threads=4
+temp before: 44612 43883 44774 45098 
+# h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+case=default threads=1
+case=layernorm D=3 err=1.86e-07 ok=1
+case=layernorm D=4 err=1.76e-07 ok=1
+case=layernorm D=5 err=1.78e-07 ok=1
+case=layernorm D=127 err=3.69e-07 ok=1
+case=layernorm D=197 err=2.68e-07 ok=1
+case=layernorm D=512 err=4.91e-07 ok=1
+case=layernorm D=514 err=4.20e-07 ok=1
+case=gemm prec=f32 path=uncached M=1 N=1024 K=1024 threads=4 ms=4.9970 gflops=0.420 err=1.69e-07
+case=gemm prec=f32 path=uncached M=4 N=1024 K=1024 threads=4 ms=4.9126 gflops=1.708 err=2.45e-07
+case=gemm prec=f32 path=uncached M=32 N=1024 K=1024 threads=4 ms=8.2704 gflops=8.114 err=8.68e-07
+case=gemm prec=f32 path=uncached M=128 N=1024 K=1024 threads=4 ms=19.8872 gflops=13.498 err=8.68e-07
+case=gemm prec=f32 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9975 gflops=2.102 err=1.69e-07
+case=gemm prec=f32 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0337 gflops=8.115 err=2.45e-07
+case=gemm prec=f32 path=cached M=32 N=1024 K=1024 threads=4 ms=4.6429 gflops=14.454 err=8.68e-07
+case=gemm prec=f32 path=cached M=128 N=1024 K=1024 threads=4 ms=15.9015 gflops=16.881 err=8.68e-07
+case=gemm prec=f16 path=uncached M=1 N=1024 K=1024 threads=4 ms=2.4659 gflops=0.850 err=1.36e-07
+case=gemm prec=f16 path=uncached M=4 N=1024 K=1024 threads=4 ms=2.5847 gflops=3.246 err=2.71e-07
+case=gemm prec=f16 path=uncached M=32 N=1024 K=1024 threads=4 ms=5.6635 gflops=11.849 err=7.84e-07
+case=gemm prec=f16 path=uncached M=128 N=1024 K=1024 threads=4 ms=16.6455 gflops=16.127 err=7.84e-07
+case=gemm prec=f16 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9854 gflops=2.128 err=1.36e-07
+case=gemm prec=f16 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0269 gflops=8.169 err=2.71e-07
+case=gemm prec=f16 path=cached M=32 N=1024 K=1024 threads=4 ms=4.4415 gflops=15.109 err=7.84e-07
+case=gemm prec=f16 path=cached M=128 N=1024 K=1024 threads=4 ms=15.3856 gflops=17.447 err=7.84e-07
+temp after: 45827 45827 48014 45908 
+=== set=nc512 cpus=0-3 threads=4
+temp before: 44936 43559 44288 45503 
+# h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+case=default threads=1
+case=layernorm D=3 err=1.86e-07 ok=1
+case=layernorm D=4 err=1.76e-07 ok=1
+case=layernorm D=5 err=1.78e-07 ok=1
+case=layernorm D=127 err=3.69e-07 ok=1
+case=layernorm D=197 err=2.68e-07 ok=1
+case=layernorm D=512 err=4.91e-07 ok=1
+case=layernorm D=514 err=4.20e-07 ok=1
+case=gemm prec=f32 path=uncached M=1 N=1024 K=1024 threads=4 ms=5.3773 gflops=0.390 err=1.69e-07
+case=gemm prec=f32 path=uncached M=4 N=1024 K=1024 threads=4 ms=4.8104 gflops=1.744 err=2.45e-07
+case=gemm prec=f32 path=uncached M=32 N=1024 K=1024 threads=4 ms=8.0993 gflops=8.286 err=8.68e-07
+case=gemm prec=f32 path=uncached M=128 N=1024 K=1024 threads=4 ms=19.9612 gflops=13.448 err=8.68e-07
+case=gemm prec=f32 path=cached M=1 N=1024 K=1024 threads=4 ms=1.0106 gflops=2.075 err=1.69e-07
+case=gemm prec=f32 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0308 gflops=8.138 err=2.45e-07
+case=gemm prec=f32 path=cached M=32 N=1024 K=1024 threads=4 ms=4.2142 gflops=15.924 err=8.68e-07
+case=gemm prec=f32 path=cached M=128 N=1024 K=1024 threads=4 ms=15.8092 gflops=16.980 err=8.68e-07
+case=gemm prec=f16 path=uncached M=1 N=1024 K=1024 threads=4 ms=2.6856 gflops=0.781 err=1.36e-07
+case=gemm prec=f16 path=uncached M=4 N=1024 K=1024 threads=4 ms=2.4380 gflops=3.441 err=2.71e-07
+case=gemm prec=f16 path=uncached M=32 N=1024 K=1024 threads=4 ms=5.6740 gflops=11.827 err=7.84e-07
+case=gemm prec=f16 path=uncached M=128 N=1024 K=1024 threads=4 ms=16.9582 gflops=15.829 err=7.84e-07
+case=gemm prec=f16 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9927 gflops=2.113 err=1.36e-07
+case=gemm prec=f16 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0366 gflops=8.092 err=2.71e-07
+case=gemm prec=f16 path=cached M=32 N=1024 K=1024 threads=4 ms=4.2183 gflops=15.909 err=7.84e-07
+case=gemm prec=f16 path=cached M=128 N=1024 K=1024 threads=4 ms=15.4134 gflops=17.416 err=7.84e-07
+temp after: 45746 45179 49796 46637 
+=== set=nc1536 cpus=0-3 threads=4
+temp before: 44288 43883 44855 44936 
+# h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+case=default threads=1
+case=layernorm D=3 err=1.86e-07 ok=1
+case=layernorm D=4 err=1.76e-07 ok=1
+case=layernorm D=5 err=1.78e-07 ok=1
+case=layernorm D=127 err=3.69e-07 ok=1
+case=layernorm D=197 err=2.68e-07 ok=1
+case=layernorm D=512 err=4.91e-07 ok=1
+case=layernorm D=514 err=4.20e-07 ok=1
+case=gemm prec=f32 path=uncached M=1 N=1024 K=1024 threads=4 ms=5.5460 gflops=0.378 err=1.69e-07
+case=gemm prec=f32 path=uncached M=4 N=1024 K=1024 threads=4 ms=5.6676 gflops=1.480 err=2.45e-07
+case=gemm prec=f32 path=uncached M=32 N=1024 K=1024 threads=4 ms=9.3724 gflops=7.160 err=8.68e-07
+case=gemm prec=f32 path=uncached M=128 N=1024 K=1024 threads=4 ms=20.9740 gflops=12.799 err=8.68e-07
+case=gemm prec=f32 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9965 gflops=2.104 err=1.69e-07
+case=gemm prec=f32 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0395 gflops=8.070 err=2.45e-07
+case=gemm prec=f32 path=cached M=32 N=1024 K=1024 threads=4 ms=4.3700 gflops=15.357 err=8.68e-07
+case=gemm prec=f32 path=cached M=128 N=1024 K=1024 threads=4 ms=15.5753 gflops=17.235 err=8.68e-07
+case=gemm prec=f16 path=uncached M=1 N=1024 K=1024 threads=4 ms=3.2643 gflops=0.642 err=1.36e-07
+case=gemm prec=f16 path=uncached M=4 N=1024 K=1024 threads=4 ms=3.5452 gflops=2.366 err=2.71e-07
+case=gemm prec=f16 path=uncached M=32 N=1024 K=1024 threads=4 ms=7.1337 gflops=9.407 err=7.84e-07
+case=gemm prec=f16 path=uncached M=128 N=1024 K=1024 threads=4 ms=18.5047 gflops=14.506 err=7.84e-07
+case=gemm prec=f16 path=cached M=1 N=1024 K=1024 threads=4 ms=0.9822 gflops=2.135 err=1.36e-07
+case=gemm prec=f16 path=cached M=4 N=1024 K=1024 threads=4 ms=1.0238 gflops=8.193 err=2.71e-07
+case=gemm prec=f16 path=cached M=32 N=1024 K=1024 threads=4 ms=4.3124 gflops=15.562 err=7.84e-07
+case=gemm prec=f16 path=cached M=128 N=1024 K=1024 threads=4 ms=15.3877 gflops=17.445 err=7.84e-07
+temp after: 46313 45260 50120 46961

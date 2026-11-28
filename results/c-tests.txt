@@ -1,0 +1,21 @@
+h618_neon: h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+stats: calls=174 macs=0.529 G  threads=4
+
+GEMM timings (best of n):
+    128 x   128 x   128   threads=1       0.775 ms       5.41 GFLOP/s
+    128 x   128 x   128   threads=4       0.278 ms      15.06 GFLOP/s
+    256 x   256 x   256   threads=1       7.351 ms       4.56 GFLOP/s
+    256 x   256 x   256   threads=4       2.235 ms      15.01 GFLOP/s
+    512 x   512 x   512   threads=1      60.089 ms       4.47 GFLOP/s
+    512 x   512 x   512   threads=4      17.557 ms      15.29 GFLOP/s
+   1024 x  1024 x  1024   threads=1     478.537 ms       4.49 GFLOP/s
+   1024 x  1024 x  1024   threads=4     167.165 ms      12.85 GFLOP/s
+      1 x  4096 x  4096   threads=1     605.806 ms       0.06 GFLOP/s
+      1 x  4096 x  4096   threads=4     209.229 ms       0.16 GFLOP/s
+    256 x  1024 x  1024   threads=1     139.635 ms       3.84 GFLOP/s
+    256 x  1024 x  1024   threads=4      41.831 ms      12.83 GFLOP/s
+
+354 checks, 0 failures
+RESULT: OK
+h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+92407 checks, 0 failures

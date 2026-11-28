@@ -1,0 +1,48 @@
+== instruction timings (clock measured at 1.413 GHz)
+insn="int add, dependent (1 cycle each: clock)" cycles_per_block=64.0 per_fmla_or_op=1.00
+insn="fmla 4s, independent" cycles_per_block=25.0 per_fmla_or_op=1.04
+insn="fmla 4s by element, independent" cycles_per_block=25.0 per_fmla_or_op=1.04
+insn="fmla 2s, independent" cycles_per_block=13.0 per_fmla_or_op=0.54
+insn="fmla 4s, one dependency chain (latency)" cycles_per_block=96.0 per_fmla_or_op=4.00
+insn="24 fmla alone + 6 ldr q" cycles_per_block=61.0 per_fmla_or_op=2.54
+insn="24 fmla alone + 12 ldr d" cycles_per_block=43.0 per_fmla_or_op=1.79
+insn="24 fmla alone + 12 ldr x" cycles_per_block=25.0 per_fmla_or_op=1.04
+insn="24 fmla alone + 12 ins from x" cycles_per_block=43.0 per_fmla_or_op=1.79
+== 12x8 f32 micro-kernel shootout, one core, data in L1
+kernel=current-4x8-intrinsics kc=64 gflops=4.58 err=0.0e+00 ok=1
+kernel=12x8-ldr-q kc=64 gflops=6.80 err=0.0e+00 ok=1
+kernel=12x8-d-x-ins kc=64 gflops=5.13 err=0.0e+00 ok=1
+kernel=12x8-d-x-ins-spread kc=64 gflops=4.79 err=0.0e+00 ok=1
+kernel=current-4x8-intrinsics kc=128 gflops=4.67 err=0.0e+00 ok=1
+kernel=12x8-ldr-q kc=128 gflops=6.97 err=0.0e+00 ok=1
+kernel=12x8-d-x-ins kc=128 gflops=5.22 err=0.0e+00 ok=1
+kernel=12x8-d-x-ins-spread kc=128 gflops=4.88 err=0.0e+00 ok=1
+kernel=current-4x8-intrinsics kc=256 gflops=4.71 err=0.0e+00 ok=1
+kernel=12x8-ldr-q kc=256 gflops=7.00 err=0.0e+00 ok=1
+kernel=12x8-d-x-ins kc=256 gflops=5.24 err=0.0e+00 ok=1
+kernel=12x8-d-x-ins-spread kc=256 gflops=4.90 err=0.0e+00 ok=1
+== pointer-chase latency
+latency size_kb=8 ns=2.1
+latency size_kb=16 ns=2.1
+latency size_kb=32 ns=4.2
+latency size_kb=64 ns=9.5
+latency size_kb=128 ns=11.2
+latency size_kb=192 ns=11.3
+latency size_kb=256 ns=11.3
+latency size_kb=384 ns=11.4
+latency size_kb=512 ns=11.5
+latency size_kb=768 ns=11.5
+latency size_kb=1024 ns=41.6
+latency size_kb=1536 ns=132.8
+latency size_kb=2048 ns=170.9
+latency size_kb=4096 ns=186.2
+latency size_kb=8192 ns=188.6
+latency size_kb=16384 ns=193.8
+== DRAM read bandwidth (32 MiB per thread)
+bandwidth threads=1 gb_s=1.58
+bandwidth threads=2 gb_s=1.59
+bandwidth threads=4 gb_s=1.60
+== DRAM read bandwidth (32 MiB per thread)
+bandwidth threads=1 gb_s=1.57
+bandwidth threads=2 gb_s=3.02
+bandwidth threads=4 gb_s=4.51
