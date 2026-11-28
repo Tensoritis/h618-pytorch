@@ -1,0 +1,9 @@
+f32:
+  calibrate matmul 256^3: lib   2711.9 us  torch   1969.6 us  ratio 0.73x
+  calibrate matmul 512^3: lib  18007.0 us  torch  13113.3 us  ratio 0.73x
+  calibrate linear M=64  512x512: lib   2443.3 us  torch   4630.3 us  ratio 1.90x
+  calibrate linear M=8   512x512: lib    968.4 us  torch   2221.1 us  ratio 2.29x
+  calibrate linear M=1   512x512: lib    602.6 us  torch   2037.8 us  ratio 3.38x
+  calibrate linear M=1   256x256: lib    198.6 us  torch    521.0 us  ratio 2.62x
+  -> kernels for matmul: never (torch is faster here)
+  -> kernels for inference Linear: from 65,536 MACs

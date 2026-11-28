@@ -1,0 +1,13 @@
+# torch 2.15.0+cpu | h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes | aarch64 | cpus [0, 1, 2, 3] | start 50.768 C
+# auto at 4 threads: matmul never (torch is faster here); inference Linear from 65,536 MACs
+[mlp train b64] torch t4=307.69ms | f32 t4=386.47ms | f16 t4=435.29ms | auto t4=316.38ms | 62.108 C
+[lora train b16] torch t4=251.54ms | f32 t4=271.52ms | f16 t4=382.14ms | auto t4=234.81ms | 59.678 C
+
+Training step (best thread count per cell; speedup is against the best torch time)
+
+| Model | Batch | torch | h618 f32 | h618 f16 | h618 auto | diff f32 / f16 |
+|---|---:|---:|---:|---:|---:|---:|
+| MLP 784-2048-2048-1024-10 | 64 | 307.7 ms t4 | 386.5 ms (0.80x) t4 | 435.3 ms (0.71x) t4 | 316.4 ms (0.97x) t4 | 6.9e-07 / 2.6e-02 |
+| LoRA r8 on frozen 4 x 2048 | 16 | 251.5 ms t4 | 271.5 ms (0.93x) t4 | 382.1 ms (0.66x) t4 | 234.8 ms (1.07x) t4 | 9.2e-07 / 2.7e-02 |
+
+Below 1.00x means the kernels were slower than stock PyTorch for that row.

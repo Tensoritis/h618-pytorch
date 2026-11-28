@@ -1,0 +1,28 @@
+h618_torch doctor
+
+[ OK ] SoC: Allwinner H616/H618
+[info] kernel: 6.12.66-current-sunxi64
+[info] ARM features: asimd
+[ OK ] kernel library: <repo>/csrc/libh618_neon.so
+[ OK ] library build: h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes
+[info] threads: 4
+       fix: wcache 0 entries, 0 MiB
+[ OK ] PyTorch: 2.15.0+cpu, 4 intra-op threads
+[ OK ] self-test gemm f32: rel err 2.9e-07 (torch.float32)
+[ OK ] self-test gemm f16: rel err 2.9e-04 (torch.float32)
+[ OK ] self-test gemm bf16: rel err 2.3e-03 (torch.float32)
+[ OK ] self-test bias + ReLU epilogue: rel err 2.9e-07
+[ OK ] self-test transpose_b: rel err 2.9e-07
+[ OK ] self-test accumulate: rel err 3.4e-07
+[ OK ] self-test packed weights: rel err 2.9e-07, cache {'entries': 1, 'mb': 0.09, 'hits': 34, 'names': ['doctor'], 'mapped': 0, 'dir': None, 'files': 0, 'disk_mb': 0.0, 'disk': {'pack': 5, 'import': 0, 'write': 0, 'miss': 0, 'refused': 0}}
+[ OK ] self-test silu: rel err 4.0e-08
+[ OK ] self-test gelu: rel err 3.8e-08
+[ OK ] self-test gelu tanh: rel err 5.2e-08
+[ OK ] self-test relu: rel err 0.0e+00
+[ OK ] self-test softmax: rel err 1.1e-07
+[ OK ] self-test rmsnorm: rel err 6.8e-08
+[ OK ] self-test layernorm: rel err 5.2e-08
+[ OK ] self-test autograd linear+silu: grad rel err 2.7e-07, 2.8e-07, 9.1e-08
+[ OK ] calibration: matmul: never (torch is faster here); inference Linear: from 65,536 MACs
+
+All good: wrap training in h618_torch.fast_mode() to use the kernels.

@@ -1,0 +1,8 @@
+512^3 GEMM on torch fp32 (4 threads):    20.3 GFLOPS
+  kernels f32  :    15.1 GFLOPS  (0.74x torch)  rel err 4.0e-07
+  kernels f16  :    13.2 GFLOPS  (0.65x torch)  rel err 2.9e-04
+  kernels bf16 :    14.2 GFLOPS  (0.70x torch)  rel err 2.3e-03
+1024^3 GEMM on torch fp32 (4 threads):    23.2 GFLOPS
+  kernels f32  :    14.2 GFLOPS  (0.61x torch)  rel err 5.7e-07
+  kernels f16  :    13.6 GFLOPS  (0.59x torch)  rel err 2.9e-04
+  kernels bf16 :    14.1 GFLOPS  (0.61x torch)  rel err 2.4e-03

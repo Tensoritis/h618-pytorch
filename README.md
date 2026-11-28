@@ -11,13 +11,9 @@ to torch where torch measured faster. It is ported from my
 
 ## Status
 
-| What | Tested on the H618? |
-|---|---|
-| C kernel library, 12x8 kernel | **Yes**: 354 checks and 92,407 randomized checks, 0 failures |
-| Kernel benchmarks, 4x8 vs 12x8 | **Yes** (below) |
-| PyTorch model speedups with the **12x8** kernel | **Not yet** |
-| PyTorch model speedups with the previous 4x8 kernel | **Yes** (below) |
-| The renamed `h618_torch` Python package in this repo | **Not yet run on the board** (imports and C bindings checked on a PC with a stand-in for torch) |
+Everything in the tables below was measured on a real H618 board: the C tests (354 checks and
+92,407 randomized checks, 0 failures), the Python tests (32/32 and 7/7), `doctor`, the kernel
+benchmarks and the PyTorch model benchmarks.
 
 ## The chip
 
@@ -52,28 +48,43 @@ GEMM `[M, 1024] @ [1024, 1024]`, float32, GFLOP/s (higher is better). Same build
 
 All rows, including fp16 operands: [results/kernels-compare.txt](results/kernels-compare.txt).
 
-## Results: PyTorch models (previous 4x8 kernel)
+## Results: PyTorch models
 
-These are the newest model numbers measured on this chip. **They predate the 12x8 kernel**, so
-they are a baseline and say nothing about how much it helps whole models. torch 2.15.0 CPU,
-4 threads, random weights, `--quick` (2 rounds). Speedup is torch time / our time.
+Speedup over stock PyTorch (above 1.00x is faster). torch 2.15.0 CPU, 4 threads, `auto` mode,
+random weights, 3 rounds, 25 s cooldown between rows. The "old kernel" column is the same
+build with `no12=1`, run later in the same session.
 
 Inference:
 
-| Model | Batch | torch | `auto` mode | Speedup |
-|---|---:|---:|---:|---:|
-| MLP 784-2048-2048-1024-10 | 1 | 47.6 ms | 14.2 ms | **3.36x** |
-| MLP 784-2048-2048-1024-10 | 32 | 102.1 ms | 57.2 ms | **1.79x** |
-| Encoder 6L d384, seq 128 | 8 | 3039.8 ms | 2076.9 ms | **1.46x** |
-| Llama-like 8L d576, 1 token + 256 cached | 1 | 306.0 ms | 248.3 ms | **1.23x** |
-| ViT-Tiny/16, 224x224 | 1 | 332.9 ms | 341.0 ms | 0.98x |
-| Encoder 6L d384, seq 128 | 1 | 317.5 ms | 334.6 ms | 0.95x |
+| Model | Batch | torch | h618_torch | Speedup | With the old 4x8 kernel |
+|---|---:|---:|---:|---:|---:|
+| MLP 784-2048-2048-1024-10 | 1 | 43.7 ms | 14.4 ms | **3.04x** | 3.03x |
+| MLP 784-2048-2048-1024-10 | 32 | 97.4 ms | 41.2 ms | **2.37x** | 1.63x |
+| Encoder 6L d384, seq 128 | 1 | 326.8 ms | 250.0 ms | **1.31x** | 0.98x |
+| Encoder 6L d384, seq 128 | 8 | 3002.5 ms | 1810.9 ms | **1.66x** | 1.45x |
+| ViT-Tiny/16, 224x224 | 1 | 334.3 ms | 294.1 ms | **1.14x** | 0.99x |
+| Llama-like 8L d576, 1 token + 256 cached | 1 | 311.9 ms | 258.2 ms | **1.21x** | 1.21x |
 
-Training: there was no meaningful gain. `auto` leaves general matmuls to torch, which was
-faster with that kernel (MLP 1.07x and LoRA 1.05x, close to run-to-run noise). Forcing the
-kernels was slower (0.78x and 0.87x). Whether the 12x8 kernel changes this is the open question.
+Batch-of-1 MLP and token decoding did not change with the new kernel: they run on fewer than
+12 rows, and are limited by memory.
 
-Log: [results/models-previous-4x8.txt](results/models-previous-4x8.txt).
+Training step:
+
+| Model | Batch | torch | `auto` | Speedup | Forced onto the kernels (f32) |
+|---|---:|---:|---:|---:|---:|
+| MLP 784-2048-2048-1024-10 | 64 | 307.7 ms | 316.4 ms | 0.97x | 0.80x |
+| LoRA r8 on frozen 4 x 2048 | 16 | 251.5 ms | 234.8 ms | 1.07x | 0.93x |
+
+**Training is not faster in any meaningful way yet.** For general matmuls torch is still ahead
+on this chip (the kernels reach 0.74x of torch at 512^3 and 0.61x at 1024^3), so `auto` leaves
+them to torch.
+
+`f16` is never the better choice here. Setting `OMP_WAIT_POLICY=PASSIVE` made no meaningful
+difference. The chip reached 67 °C, above its 60 °C passive trip point, so expect some
+run-to-run variation.
+
+Logs: `results/models-inference.txt`, `results/models-inference-4x8.txt`,
+`results/models-training.txt` and the matching `.json` files.
 
 ## Install
 

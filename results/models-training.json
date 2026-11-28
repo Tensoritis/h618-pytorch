@@ -1,0 +1,89 @@
+{
+ "torch": "2.15.0+cpu",
+ "build": "h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes",
+ "machine": "aarch64",
+ "threads": [
+  4
+ ],
+ "min_macs": 16384,
+ "mkldnn": true,
+ "affinity": [
+  0,
+  1,
+  2,
+  3
+ ],
+ "env": {
+  "H618_NEON_LIB": "<repo>/csrc/libh618_neon.so"
+ },
+ "auto_min_macs": {
+  "4": [
+   4611686018427387904,
+   65536
+  ]
+ },
+ "rows": [
+  {
+   "model": "mlp",
+   "title": "MLP 784-2048-2048-1024-10",
+   "phase": "train",
+   "batch": 64,
+   "temp_after_c": 62.108,
+   "runs": {
+    "4": {
+     "torch": {
+      "diff": 0.0,
+      "ms": 307.69189599959645,
+      "reps": 12
+     },
+     "f32": {
+      "diff": 6.938312435593278e-07,
+      "ms": 386.47358398884535,
+      "reps": 9
+     },
+     "f16": {
+      "diff": 0.02588609944665837,
+      "ms": 435.2908759901766,
+      "reps": 9
+     },
+     "auto": {
+      "diff": 0.0,
+      "ms": 316.38027100416366,
+      "reps": 12
+     }
+    }
+   }
+  },
+  {
+   "model": "lora",
+   "title": "LoRA r8 on frozen 4 x 2048",
+   "phase": "train",
+   "batch": 16,
+   "temp_after_c": 59.678,
+   "runs": {
+    "4": {
+     "torch": {
+      "diff": 0.0,
+      "ms": 251.53795798541978,
+      "reps": 13
+     },
+     "f32": {
+      "diff": 9.233159373062832e-07,
+      "ms": 271.5188330039382,
+      "reps": 12
+     },
+     "f16": {
+      "diff": 0.027133661511654122,
+      "ms": 382.1371249796357,
+      "reps": 9
+     },
+     "auto": {
+      "diff": 7.972517237289176e-07,
+      "ms": 234.80583299533464,
+      "reps": 15
+     }
+    }
+   }
+  }
+ ]
+}

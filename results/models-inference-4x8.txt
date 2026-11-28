@@ -1,0 +1,21 @@
+# torch 2.15.0+cpu | h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes | aarch64 | cpus [0, 1, 2, 3] | start 50.201 C
+# auto at 4 threads: matmul never (torch is faster here); inference Linear from 65,536 MACs
+[mlp infer b1] torch t4=43.03ms | auto t4=14.19ms | 54.899 C
+[mlp infer b32] torch t4=92.53ms | auto t4=56.70ms | 58.787 C
+[encoder infer b1] torch t4=328.02ms | auto t4=335.55ms | 60.812 C
+[encoder infer b8] torch t4=3004.14ms | auto t4=2066.76ms | 67.373 C
+[vit infer b1] torch t4=328.25ms | auto t4=332.36ms | 63.323 C
+[llm-decode infer b1] torch t4=311.83ms | auto t4=258.45ms | 55.142 C
+
+Inference (best thread count per cell; speedup is against the best torch time)
+
+| Model | Batch | torch | h618 auto | diff f32 / f16 |
+|---|---:|---:|---:|---:|
+| MLP 784-2048-2048-1024-10 | 1 | 43.0 ms t4 | 14.2 ms (3.03x) t4 | - / - |
+| MLP 784-2048-2048-1024-10 | 32 | 92.5 ms t4 | 56.7 ms (1.63x) t4 | - / - |
+| Encoder 6L d384, seq 128 | 1 | 328.0 ms t4 | 335.6 ms (0.98x) t4 | - / - |
+| Encoder 6L d384, seq 128 | 8 | 3004.1 ms t4 | 2066.8 ms (1.45x) t4 | - / - |
+| ViT-Tiny/16, 224x224 | 1 | 328.2 ms t4 | 332.4 ms (0.99x) t4 | - / - |
+| Llama-like 8L d576, 1 token + 256 cached | 1 | 311.8 ms t4 | 258.4 ms (1.21x) t4 | - / - |
+
+Below 1.00x means the kernels were slower than stock PyTorch for that row.
