@@ -60,7 +60,8 @@ def main():
     print("in-process")
     y_cold = linear(x, w, "a")
     export = ctx.wcache_export(wcache._key("a"), 320, 512)
-    check("panels exported", export is not None and export.numel() == ctx.wcache_size(320, 512))
+    exact = ctx.wcache_size(320, 512, ops._lib.PRECISIONS["f32"])  # half under wf16=1
+    check("panels exported", export is not None and export.numel() == exact)
     y_hit = linear(x, w, "a")
     check("second call reuses the panels", torch.equal(y_cold, y_hit))
     y_new = linear(x, w.clone(), "b")

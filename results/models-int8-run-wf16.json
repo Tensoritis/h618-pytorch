@@ -1,0 +1,121 @@
+{
+ "torch": "2.15.0+cpu",
+ "threads": 4,
+ "opts": "wf16=1",
+ "engine": "onednn",
+ "build": "h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes",
+ "rows": [
+  {
+   "model": "linear",
+   "batch": 1,
+   "ms": {
+    "torch": 21.118000004207715,
+    "kernels": 3.292646011686884
+   },
+   "diff": {
+    "torch": 0.0,
+    "kernels": 0.00021722177870332873
+   },
+   "errors": {},
+   "temp_c": 51.659
+  },
+  {
+   "model": "linear",
+   "batch": 8,
+   "ms": {
+    "torch": 28.433583007426932,
+    "kernels": 9.40702049410902
+   },
+   "diff": {
+    "torch": 0.0,
+    "kernels": 0.00021983531594575617
+   },
+   "errors": {},
+   "temp_c": 57.734
+  },
+  {
+   "model": "linear",
+   "batch": 64,
+   "ms": {
+    "torch": 69.26618750730995,
+    "kernels": 40.06312499404885
+   },
+   "diff": {
+    "torch": 0.0,
+    "kernels": 0.00021728227777722663
+   },
+   "errors": {},
+   "temp_c": 58.544
+  },
+  {
+   "model": "mlp",
+   "batch": 1,
+   "ms": {
+    "torch": 43.194791505811736,
+    "kernels": 9.971146006137133
+   },
+   "diff": {
+    "torch": 0.0,
+    "kernels": 0.00021506154661557654
+   },
+   "errors": {},
+   "temp_c": 52.955
+  },
+  {
+   "model": "mlp",
+   "batch": 32,
+   "ms": {
+    "torch": 93.17927098891232,
+    "kernels": 45.05360451003071
+   },
+   "diff": {
+    "torch": 0.0,
+    "kernels": 0.0002474731689685586
+   },
+   "errors": {},
+   "temp_c": 58.301
+  },
+  {
+   "model": "llm-decode",
+   "batch": 1,
+   "ms": {
+    "torch": 308.75200050650164,
+    "kernels": 118.88995800109114
+   },
+   "diff": {
+    "torch": 0.0,
+    "kernels": 0.0002471751388184885
+   },
+   "errors": {},
+   "temp_c": 52.793
+  },
+  {
+   "model": "encoder",
+   "batch": 1,
+   "ms": {
+    "torch": 328.15466698957607,
+    "kernels": 277.062625013059
+   },
+   "diff": {
+    "torch": 0.0,
+    "kernels": 0.0001889920252970664
+   },
+   "errors": {},
+   "temp_c": 58.139
+  },
+  {
+   "model": "vit",
+   "batch": 1,
+   "ms": {
+    "torch": 324.8212915059412,
+    "kernels": 298.843020980712
+   },
+   "diff": {
+    "torch": 0.0,
+    "kernels": 0.0007016757754511166
+   },
+   "errors": {},
+   "temp_c": 56.762
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+# y[N] = x[K] @ W[K,N] in int8, GFLOP/s (2*N*K per call), best of 3
+N=256 K=256 kernel=int8-widen int32=exact rel_err_vs_fp32=5.4e-03 t1=4.11 t2=7.70 t4=16.77
+N=256 K=256 kernel=int8-pairs int32=exact rel_err_vs_fp32=5.4e-03 t1=3.94 t2=7.52 t4=12.75
+N=1024 K=1024 kernel=int8-widen int32=exact rel_err_vs_fp32=5.8e-03 t1=4.41 t2=8.10 t4=12.15
+N=1024 K=1024 kernel=int8-pairs int32=exact rel_err_vs_fp32=5.8e-03 t1=4.00 t2=7.47 t4=14.66
+N=2048 K=2048 kernel=int8-widen int32=exact rel_err_vs_fp32=5.6e-03 t1=3.36 t2=5.90 t4=9.15
+N=2048 K=2048 kernel=int8-pairs int32=exact rel_err_vs_fp32=5.6e-03 t1=3.55 t2=6.35 t4=9.75
+N=4096 K=1024 kernel=int8-widen int32=exact rel_err_vs_fp32=5.3e-03 t1=3.36 t2=5.03 t4=9.44
+N=4096 K=1024 kernel=int8-pairs int32=exact rel_err_vs_fp32=5.3e-03 t1=3.44 t2=6.32 t4=9.09
+N=1024 K=4096 kernel=int8-widen int32=exact rel_err_vs_fp32=5.8e-03 t1=3.35 t2=5.89 t4=8.98
+N=1024 K=4096 kernel=int8-pairs int32=exact rel_err_vs_fp32=5.8e-03 t1=3.56 t2=5.09 t4=9.07
+RESULT: OK

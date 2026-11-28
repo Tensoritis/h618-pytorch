@@ -1,8 +1,9 @@
 # H618 hardware notes
 
 What we could find out about the chip from user space on an **Orange Pi Zero3** (1 GB), running
-DietPi / Debian 12 with kernel 6.12.66-current-sunxi64. Everything below was read-only: no
-root, no driver loading, no register (MMIO) pokes. Raw output is in `results/`, and the
+DietPi / Debian 12 with kernel 6.12.66-current-sunxi64. None of it needed root, driver
+loading or register (MMIO) pokes. The one system change was made by the board's owner for the
+GPU test: adding the test user to the `render` group. Raw output is in `results/`, and the
 measurement code is in `probe/`.
 
 ## Is there an NPU?
@@ -27,22 +28,52 @@ undocumented address ranges, so this is strong evidence, not proof.
 | Block | Device-tree node | Driver | Usable for PyTorch? |
 |---|---|---|---|
 | 4 x Cortex-A53 | `/cpus/cpu@0..3` | - | yes: this library |
-| Mali-G31 GPU | `gpu@1800000` (`arm,mali-bifrost`) | `panfrost` (bound) | not today, see below |
+| Mali-G31 GPU | `gpu@1800000` (`arm,mali-bifrost`) | `panfrost` (bound) | measured: no worthwhile gain, see below |
 | Video decoder | `video-codec@1c0e000` | `cedrus` | no: fixed-function video |
 | Crypto engine | `crypto@1904000` | `sun8i-ce` | no: fixed-function crypto |
 | Display engine | `display-engine` | `sun4i-drm` | no |
 
 ### The GPU
 
-The kernel side works: `panfrost` is bound and creates `/dev/dri/renderD128`. This library does
-**not** use the GPU, and we did not benchmark it:
+**Measured, and not worth a backend on this board.**
 
-- the test user is not in the `render` group, so it cannot open the render node;
-- the image has no OpenCL or Vulkan userspace, only Mesa's EGL/GBM pieces.
+`panfrost` is bound and creates `/dev/dri/renderD128`. The test user first had to join the
+`render` group (`sudo usermod -aG render <user>`, undone with `sudo gpasswd -d <user> render`).
+The image has no OpenCL or Vulkan userspace, but Mesa 22.3.6 offers **OpenGL ES 3.1 compute
+shaders** on it, so [`probe/gpu_probe.c`](../probe/gpu_probe.c) uses those. It needs no
+development headers and installs nothing.
 
-Fixing either one changes the system, which was out of scope. Newer Mesa releases have been
-improving OpenCL on Panfrost, but we have not verified any version on a G31, and the GPU shares
-the same DRAM as the CPU, which is already the bottleneck for several workloads (below).
+| Measurement | GPU | For comparison, CPU |
+|---|---:|---:|
+| Dispatch round trip, median | 228 us | - |
+| Multiply-add chains, fp32 | 6.2 GFLOP/s | about 11 GFLOP/s per core at 1.416 GHz |
+| Memory read | 1.25 GB/s | 4.5 GB/s on four cores |
+| fp32 matmul, 4x4 tiles, with transfers | 1.6-1.7 GFLOP/s | 8.1-17.4 GFLOP/s |
+
+Asking for `mediump` gave the same arithmetic rate as `highp`.
+
+A GPU much slower than the CPU can still help if the two work at the same time, but they share
+the same DRAM and one CPU thread has to feed the GPU. We set the bar before measuring: build a
+backend only if CPU plus GPU together reach **1.15x** the CPU alone, transfers included.
+
+| Shape (M, N, K) | CPU alone | Together, 4 CPU threads | Together, 3 CPU threads |
+|---|---:|---:|---:|
+| 8, 1024, 1024 | 8.09 | 1.04x | 0.99x |
+| 32, 1024, 1024 | 15.08 | 1.02x | 0.91x |
+| 128, 1024, 1024 | 16.74 | 1.02x | 0.85x |
+| 512, 512, 512 | 17.39 | 0.99x | 0.83x |
+
+The best case was 1.04x, so **the library does not use the GPU.**
+
+The 8x8-tile shader variant was about ten or more times slower than 4x4, and it returned
+**wrong results** for M=32 and M=128 (relative error 0.34 and 0.85) while passing for M=8 and
+M=512. The same shader passed on Mesa's software renderer on a PC. We did not find the cause,
+so treat compute results from this driver stack as something to verify.
+
+Limits of this answer: one shader design family, one old Mesa version, fp32 only, and an
+unknown GPU clock. A newer Mesa with OpenCL or Vulkan was not tried. The results do not say
+what the silicon could do with a different software stack. Raw output:
+[`results/gpu-probe.txt`](../results/gpu-probe.txt).
 
 ## CPU
 
@@ -135,8 +166,27 @@ The CPU thermal zone has passive trip points at 60 and 70 °C (critical: 110 °C
 reaches 60 °C during multi-core benchmarks, so long runs can be slower than short ones. The
 model benchmark rotates between modes in each round so that heat affects all of them.
 
+## fp16 weights and INT8
+
+The A53 has no fp16 arithmetic but converts cheaply with `FCVTL`. `probe/f16_probe.c` raced
+batch-of-1 kernels: on shapes that do not fit in cache, fp16 weights with a software prefetch
+ran at **1.8x to 2.6x** the speed of the best fp32 kernel on four threads (`results/f16-probe.txt`). That became the
+`wf16` option; model results are in the README.
+
+`probe/int8_probe.c` did the same for INT8 using `SMULL` and `SADALP` (no `SDOT` on this core).
+As standalone kernels they were 1.8x to 2.3x faster than the fp16 kernels on the large shapes,
+and 2.3x to 5.2x faster than PyTorch's best INT8 on the same shapes. The finished library feature
+did not keep that lead: on whole models PyTorch's INT8 was faster on every row.
+
+**Lesson:** a standalone kernel loop with long-lived threads was too optimistic. Threads that
+stay busy on their own slice are not the same as one library call at a time from Python. In C,
+four-thread INT8 through the library took 1.04 ms per 2048x2048 call back to back and 1.41 ms
+with 2 ms gaps. From Python it took about 1.8 ms in the diagnostic and 2.5 ms in the model
+benchmark (`results/thread-diag.txt`, `results/models-int8.txt`).
+
 ## Ideas not yet tried
 
-- **fp16 weight panels, widened with `fcvtl`.** The A53 has no fp16 arithmetic but can convert
-  cheaply. Half the bytes could help the DRAM-bound batch-of-1 `Linear`. This is untested.
-- **The GPU**, after the two system changes above.
+- **Why Python calls are slower than C calls** for one-row multiplies (see above). Per-thread
+  CPU placement and the CPU frequency during short calls are worth checking first.
+- **Training.** Backward-pass kernels, optimizer steps and thread sharing with PyTorch.
+- **A newer Mesa** with OpenCL or Vulkan on the GPU.

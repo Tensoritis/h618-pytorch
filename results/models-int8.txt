@@ -1,0 +1,9 @@
+torch 2.15.0+cpu, 4 threads, H618_OPTS='', engine onednn
+one Linear 2048->2048 | batch 1 | torch 21.32 ms | torch-int8 2.09 ms 10.20x diff 1.7e-02 | kernels 5.45 ms 3.91x diff 8.1e-07 | int8 2.50 ms 8.54x diff 9.4e-03 | 50 C
+one Linear 2048->2048 | batch 8 | torch 28.95 ms | torch-int8 3.28 ms 8.83x diff 1.9e-02 | kernels 9.40 ms 3.08x diff 8.7e-07 | int8 5.59 ms 5.18x diff 9.3e-03 | 56 C
+one Linear 2048->2048 | batch 64 | torch 67.03 ms | torch-int8 18.21 ms 3.68x diff 2.0e-02 | kernels 35.21 ms 1.90x diff 3.3e-07 | int8 32.73 ms 2.05x diff 9.2e-03 | 57 C
+MLP 784-2048-2048-1024-10 | batch 1 | torch 47.42 ms | torch-int8 5.46 ms 8.68x diff 1.6e-02 | kernels 14.04 ms 3.38x diff 7.3e-07 | int8 8.12 ms 5.84x diff 8.6e-03 | 52 C
+MLP 784-2048-2048-1024-10 | batch 32 | torch 95.81 ms | torch-int8 20.49 ms 4.68x diff 1.5e-02 | kernels 42.56 ms 2.25x diff 7.3e-07 | int8 37.11 ms 2.58x diff 1.0e-02 | 57 C
+Llama-like 8L d576, 1 token + 256 cached | batch 1 | torch 310.00 ms | torch-int8 68.73 ms 4.51x diff 2.0e-02 | kernels 256.23 ms 1.21x diff 5.5e-07 | int8 99.06 ms 3.13x diff 1.1e-02 | 53 C
+Encoder 6L d384, seq 128 | batch 1 | torch 330.54 ms | torch-int8 155.81 ms 2.12x diff 4.3e-02 | kernels 260.20 ms 1.27x diff 8.2e-07 | int8 261.22 ms 1.27x diff 7.7e-03 | 59 C
+ViT-Tiny/16, 224x224 | batch 1 | torch 329.98 ms | torch-int8 223.78 ms 1.47x diff 4.2e-02 | kernels 297.02 ms 1.11x diff 1.2e-06 | int8 302.18 ms 1.09x diff 2.0e-02 | 58 C

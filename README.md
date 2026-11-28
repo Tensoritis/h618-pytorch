@@ -9,11 +9,96 @@ weights. The `h618_torch` package connects it to PyTorch through `ctypes`, and h
 to torch where torch measured faster. It is ported from my
 [a733-pytorch](https://github.com/kenedii/a733-pytorch) project.
 
+## Read this first: batch-of-1 and INT8
+
+If your model can tolerate about **1.5-4.3% relative output difference**, PyTorch's own dynamic INT8 was
+faster on this board than anything in this library, on every row we tested. If you need results
+close to float32, this library is the faster choice, and its `wf16` option is the big win for
+batch-of-1 work.
+
+```python
+# PyTorch's INT8: fastest here, least exact. Needs no part of this library.
+torch.backends.quantized.engine = "onednn"
+model = torch.ao.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8)
+```
+
+```bash
+# This library with fp16 weights: set it before the first use
+H618_OPTS=wf16=1 python your_script.py
+```
+
+One session, torch 2.15.0, 4 threads, random weights, milliseconds (lower is better). `diff` is
+the range of relative output difference from PyTorch fp32 across these rows.
+
+| Model | Batch | torch fp32 | torch INT8 | h618 fp32 | h618 `wf16` |
+|---|---:|---:|---:|---:|---:|
+| One `Linear` 2048 to 2048 | 1 | 21.3 | **2.09** | 5.45 | 3.29 |
+| One `Linear` 2048 to 2048 | 8 | 29.0 | **3.28** | 9.40 | 9.41 |
+| One `Linear` 2048 to 2048 | 64 | 67.0 | **18.2** | 35.2 | 40.1 |
+| MLP 784-2048-2048-1024-10 | 1 | 47.4 | **5.46** | 14.0 | 9.97 |
+| MLP 784-2048-2048-1024-10 | 32 | 95.8 | **20.5** | 42.6 | 45.1 |
+| Llama-like 8L d576, 1 token + 256 cached | 1 | 310 | **68.7** | 256 | 119 |
+| Encoder 6L d384, seq 128 | 1 | 331 | **156** | 260 | 277 |
+| ViT-Tiny/16, 224x224 | 1 | 330 | **224** | 297 | 299 |
+| diff | | - | 1.5e-2 to 4.3e-2 | up to 1.2e-6 | 1.9e-4 to 7.0e-4 |
+
+The `wf16` column ran in a second process right after the others. Whether an error is
+acceptable depends on your model: these are output differences with random weights, **not**
+accuracy measurements. We did not test PyTorch's INT8 layers inside `fast_mode()`.
+
+Logs: `results/models-int8.txt` and `results/models-int8-run-wf16.txt`. The script that made
+them is `bench/bench_int8.py` on the [`int8-experiment`](../../tree/int8-experiment) branch.
+
+## `wf16`: fp16 weight storage
+
+Cached inference weights are kept as fp16 and widened with `FCVTL` while multiplying. The input
+and all sums stay fp32. It halves both the memory a cached weight takes and the bytes read from
+DRAM. It is **off by default** because it rounds the weights and does not help every shape.
+
+A separate on/off run (same speedup-over-torch method as the tables below):
+
+| Model | Batch | `wf16` off | `wf16` on |
+|---|---:|---:|---:|
+| Llama-like 8L d576, 1 token + 256 cached | 1 | 1.26x | **2.64x** |
+| MLP 784-2048-2048-1024-10 | 1 | 3.08x | **4.25x** |
+| MLP 784-2048-2048-1024-10 | 32 | 2.18x | 2.03x |
+| Encoder 6L d384, seq 128 | 1 | 1.29x | 1.17x |
+| Encoder 6L d384, seq 128 | 8 | 1.65x | 1.65x |
+| ViT-Tiny/16, 224x224 | 1 | 1.12x | 1.10x |
+
+Use it for token-by-token decoding and batch-of-1 MLPs. The second session reproduced the large
+gains and the small losses. Training does not use the weight cache, so `wf16` does not change
+it. It needs `kc <= 1024` (the default is 256).
+
 ## Status
 
-Everything in the tables below was measured on a real H618 board: the C tests (354 checks and
-92,407 randomized checks, 0 failures), the Python tests (32/32 and 7/7), `doctor`, the kernel
-benchmarks and the PyTorch model benchmarks.
+Measured on a real H618 board. For the current code: the C tests (602 checks and 92,407
+randomized checks, 0 failures) and the Python tests (32/32 and 7/7, with `wf16` off and on).
+The tables further down come from the build before `wf16` was added, which changes nothing
+unless you switch it on.
+
+## What we tried that did not make it in
+
+We set a bar before each measurement and kept only what cleared it on the board.
+
+| Idea | Result | Evidence |
+|---|---|---|
+| Mali-G31 GPU (GLES 3.1 compute) | CPU plus GPU reached at most **1.04x** the CPU alone (bar: 1.15x). One shader variant returned wrong results | [HARDWARE.md](docs/HARDWARE.md#the-gpu), `results/gpu-probe.txt` |
+| Our own INT8 `Linear` | A standalone kernel test cleared the bar, but the finished feature was **slower than PyTorch's INT8 on all 8 rows** (for example 99 ms against 69 ms on the Llama-like step). Its error was lower (7.7e-3 to 2.0e-2). Kept on the [`int8-experiment`](../../tree/int8-experiment) branch | `results/int8-probe.txt`, `results/models-int8.txt` |
+| 3x3 convolution through im2col | **0.26x to 0.81x** of PyTorch | `results/conv-attention-probe.txt` |
+| 1x1 convolution through GEMM | 0.96x to 1.23x: too little to add | same |
+| Attention through the kernels | PyTorch's `scaled_dot_product_attention` was about **3x to 25x faster** | same |
+
+The convolution and attention rows are a Python prototype, with one library call per attention
+head and operation. They show that this route does not pay, not that no C implementation could.
+
+**Not optimized:** training. The backward pass and optimizers are unchanged by this round, and
+the training table below is still about break-even.
+
+**Open question:** one-row multiplies called from Python took about 0.4 to 0.9 ms longer than
+the same calls from C (`results/thread-diag.txt`). PyTorch's thread count and
+`OMP_WAIT_POLICY` made no difference. From C, four threads were 2.3x to 2.6x faster than one,
+which is what a memory-limited multiply allows here. We have not found the cause of the gap.
 
 ## The chip
 
@@ -21,11 +106,11 @@ benchmarks and the PyTorch model benchmarks.
 |---|---|
 | CPU | 4 x Cortex-A53, up to 1.416 GHz, plain Armv8.0: NEON, **no** dot-product or fp16 arithmetic |
 | L2 cache | **1 MB** measured (Linux reports 256 KB, which is wrong) |
-| GPU | Mali-G31, `panfrost` kernel driver bound. Not used by this library |
+| GPU | Mali-G31, `panfrost` kernel driver bound. Measured; not used because it did not help |
 | NPU | **None found**: device tree, drivers, `/dev` and datasheet |
 | Test board | Orange Pi Zero3, 1 GB, DietPi (Debian 12), kernel 6.12, gcc 12.2 |
 
-The reverse-engineering notes, including why the GPU is unused and how far the "no NPU" answer
+The reverse-engineering notes, including the GPU measurements and how far the "no NPU" answer
 can be trusted, are in [docs/HARDWARE.md](docs/HARDWARE.md).
 
 ## Results: kernels
@@ -120,7 +205,7 @@ h618_torch.prepack(model, (x,), stamp="my-model-v1")   # pack weights ahead of t
 | Setting | Meaning |
 |---|---|
 | `H618_THREADS` | kernel threads (default: every CPU the process may use) |
-| `H618_OPTS` | tuning, for example `"no12=1"` or `"kc=384 nc=512"` |
+| `H618_OPTS` | options, for example `"wf16=1"`, `"no12=1"` or `"kc=384 nc=512"` |
 | `H618_MIN_MACS` | override the calibrated size thresholds |
 | `H618_NEON_LIB` | path to a prebuilt library |
 
@@ -149,7 +234,7 @@ The board's passive thermal trips start at 60 °C, so let it cool between runs.
 | `h618_torch/` | the PyTorch package |
 | `tools/` | C correctness tests and randomized stress test |
 | `bench/`, `tests/` | benchmarks and Python tests |
-| `probe/` | the microprobe used to reverse engineer the chip |
+| `probe/` | the microprobe used to reverse engineer the chip, and the feasibility probes |
 | `results/` | raw output from the board (trimmed where noted) |
 | `docs/HARDWARE.md` | hardware findings |
 

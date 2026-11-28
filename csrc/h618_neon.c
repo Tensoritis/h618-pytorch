@@ -95,6 +95,7 @@ struct h618_ctx {
     int threads;
     int mc, nc, kc;
     int use12;                /* the 12x8 kernel, unless opened with "no12=1" */
+    int wf16;                 /* "wf16=1": keep cached weights as fp16 panels (see below) */
     int cache_mb;
     char err[256];
     h618_stats st;
@@ -243,6 +244,13 @@ static inline int panel_prec2(int a_prec, int b_prec)
     return H618_F32;
 #endif
 }
+
+/* "Weight-only fp16" (option wf16=1, builds without fp16 FML such as the Cortex-A53's): a
+ * cached B is stored as fp16 panels while A and all arithmetic stay fp32. It halves the bytes
+ * read from DRAM, which is what limits a large Linear on one or two rows. The price is the
+ * rounding of the weight to fp16 (about 2e-4 relative error on random data), so it is off
+ * unless asked for. */
+#define W16_MAX_KC 1024       /* a widened panel lives on the stack: kc * NR floats */
 
 /* bytes a packed block of `elems` elements occupies, rounded so a float32 view of it is exact
  * (the Python side hands blobs around as float32 tensors) */
@@ -703,6 +711,56 @@ static inline int has_vector_kernel(int pp)
 }
 #endif /* NEON */
 
+/* n fp16 values -> fp32. FCVTL is base Armv8.0, unlike fp16 arithmetic. */
+static void widen_f16(float *dst, const uint16_t *src, int n)
+{
+    int i = 0;
+#if H618_NEON && defined(__aarch64__)
+    for (; i + 8 <= n; i += 8) {
+        float16x8_t h = vreinterpretq_f16_u16(vld1q_u16(src + i));
+        vst1q_f32(dst + i, vcvt_f32_f16(vget_low_f16(h)));
+        vst1q_f32(dst + i + 4, vcvt_high_f32_f16(h));
+    }
+#endif
+    for (; i < n; i++) dst[i] = f16_to_f32(src[i]);
+}
+
+/* out[NR] += a[kc] @ B, with B a kc x NR panel of fp16: the batch-of-1 kernel of wf16 mode.
+ * It converts straight from memory into the FMAs, four k steps side by side. */
+static void micro_w16_r1(int kc, const float *a, const uint16_t *b, float *out)
+{
+#if H618_NEON && defined(__aarch64__)
+#define W_LO(v) vcvt_f32_f16(vget_low_f16(vreinterpretq_f16_u16(v)))
+#define W_HI(v) vcvt_high_f32_f16(vreinterpretq_f16_u16(v))
+    H618_ACC2(p0, q0); H618_ACC2(p1, q1); H618_ACC2(p2, q2); H618_ACC2(p3, q3);
+    int k = 0;
+    for (; k + 4 <= kc; k += 4) {
+        const uint16_t *bk = b + (size_t)k * NR;
+        __builtin_prefetch(bk + 192);                      /* 384 bytes ahead */
+        float32x4_t av = vld1q_f32(a + k);
+        uint16x8_t h0 = vld1q_u16(bk), h1 = vld1q_u16(bk + 8);
+        uint16x8_t h2 = vld1q_u16(bk + 16), h3 = vld1q_u16(bk + 24);
+        p0 = vfmaq_laneq_f32(p0, W_LO(h0), av, 0); q0 = vfmaq_laneq_f32(q0, W_HI(h0), av, 0);
+        p1 = vfmaq_laneq_f32(p1, W_LO(h1), av, 1); q1 = vfmaq_laneq_f32(q1, W_HI(h1), av, 1);
+        p2 = vfmaq_laneq_f32(p2, W_LO(h2), av, 2); q2 = vfmaq_laneq_f32(q2, W_HI(h2), av, 2);
+        p3 = vfmaq_laneq_f32(p3, W_LO(h3), av, 3); q3 = vfmaq_laneq_f32(q3, W_HI(h3), av, 3);
+    }
+    for (; k < kc; k++) {
+        uint16x8_t h = vld1q_u16(b + (size_t)k * NR);
+        float32x4_t av = vdupq_n_f32(a[k]);
+        p0 = vfmaq_f32(p0, av, W_LO(h));
+        q0 = vfmaq_f32(q0, av, W_HI(h));
+    }
+    add8(out, vaddq_f32(vaddq_f32(p0, p1), vaddq_f32(p2, p3)),
+         vaddq_f32(vaddq_f32(q0, q1), vaddq_f32(q2, q3)));
+#undef W_LO
+#undef W_HI
+#else
+    for (int k = 0; k < kc; k++)
+        for (int j = 0; j < NR; j++) out[j] += a[k] * f16_to_f32(b[(size_t)k * NR + j]);
+#endif
+}
+
 /* edge tiles: any row/column count */
 static void micro_edge(int rows, int cols, int kc, const void *a, const void *b,
                        float *c, int ldc, int pp)
@@ -825,6 +883,7 @@ typedef struct {
     const void *bufB;
     int ldpb;                 /* bytes between two packed B panels */
     int pp;                   /* panel element type of A and B */
+    int w16;                  /* B is fp16 although pp (A and the kernels) is fp32 */
     const void *a;            /* first row of this block */
     int lda, a_prec;
     float *c;                 /* first row of this block */
@@ -853,6 +912,23 @@ static void gemm_task_fn(void *arg, int t, int tid)
         int cols = g->N - n0;
         if (cols > NR) cols = NR;
         const void *bp = (const char *)g->bufB + (size_t)p * (size_t)g->ldpb;
+        float wide[W16_MAX_KC * NR];
+        if (g->w16) {
+            if (m_end - m_begin <= 2) {      /* so few rows: convert while multiplying */
+                for (int m = m_begin; m < m_end; m++) {
+                    float tmp[NR] = {0};
+                    float *cp = g->c + (size_t)m * (size_t)g->ldc + n0;
+                    micro_w16_r1(g->kc, (const float *)g->bufA + (size_t)m * (size_t)g->kc,
+                                 (const uint16_t *)bp, tmp);
+                    for (int j = 0; j < cols; j++) cp[j] += tmp[j];
+                    if (g->final)
+                        epilogue(cp, g->ldc, 1, cols, g->bias ? g->bias + n0 : NULL, g->relu);
+                }
+                continue;
+            }
+            widen_f16(wide, (const uint16_t *)bp, g->kc * NR);   /* once, then reused */
+            bp = wide;
+        }
         for (int m0 = m_begin; m0 < m_end; m0 += MR) {
             int r = m_end - m0;
             float *cp = g->c + (size_t)m0 * (size_t)g->ldc + n0;
@@ -1009,6 +1085,12 @@ static long long wc_total_bytes(const h618_ctx *ctx)
  * max_cache_mb bounds the SUM of all entries. A weight that would not fit is refused rather
  * than evicting others: a model larger than the budget walks its layers in the same order
  * every step, and evicting the oldest would then repack every layer on every call. */
+/* the panel format of a cached weight: fp16 for every weight in wf16 mode */
+static int entry_prec(const h618_ctx *ctx, int b_prec)
+{
+    return ctx->wf16 ? H618_F16 : panel_prec(b_prec);
+}
+
 static wc_entry *wc_slot(h618_ctx *ctx, uint64_t key, int N, int K, int b_prec, int tb,
                          int own, uint64_t owner, int *rc)
 {
@@ -1016,7 +1098,7 @@ static wc_entry *wc_slot(h618_ctx *ctx, uint64_t key, int N, int K, int b_prec, 
     if (e) wc_remove(ctx, (int)(e - ctx->cache));
     int npanels = (N + NR - 1) / NR;
     int kblocks = (K + ctx->kc - 1) / ctx->kc;
-    int pp = panel_prec(b_prec);
+    int pp = entry_prec(ctx, b_prec);
     long long total = (long long)kblocks * (long long)npanels * (long long)ctx->kc * NR;
     long long bytes = panels_bytes(total, pp);
     if ((double)wc_total_bytes(ctx) + (double)bytes >
@@ -1056,16 +1138,16 @@ static wc_entry *wc_slot(h618_ctx *ctx, uint64_t key, int N, int K, int b_prec, 
     return e;
 }
 
-static int wc_matches(const wc_entry *e, int N, int K, int b_prec, int tb)
+static int wc_matches(const h618_ctx *ctx, const wc_entry *e, int N, int K, int b_prec, int tb)
 {
     return e && e->packed && e->n == N && e->k == K && e->prec == b_prec && e->tb == tb &&
-           e->pp == panel_prec(b_prec);
+           e->pp == entry_prec(ctx, b_prec);
 }
 
 static int wc_pack(h618_ctx *ctx, uint64_t key, int N, int K, const void *b, int ldb,
                    int b_prec, int transpose_b)
 {
-    if (wc_matches(wc_find(ctx, key), N, K, b_prec, transpose_b)) {
+    if (wc_matches(ctx, wc_find(ctx, key), N, K, b_prec, transpose_b)) {
         ctx->st.cache_hits++;
         return H618_OK;
     }
@@ -1082,10 +1164,10 @@ static int wc_pack(h618_ctx *ctx, uint64_t key, int N, int K, const void *b, int
 static int wc_import(h618_ctx *ctx, uint64_t key, int N, int K, int b_prec, int tb,
                      const float *src, long long n)
 {
-    if (wc_matches(wc_find(ctx, key), N, K, b_prec, tb)) return H618_OK;
+    if (wc_matches(ctx, wc_find(ctx, key), N, K, b_prec, tb)) return H618_OK;
     long long want = panels_bytes(
         (long long)((N + NR - 1) / NR) * (long long)((K + ctx->kc - 1) / ctx->kc) *
-        (long long)ctx->kc * (long long)NR, panel_prec(b_prec)) / 4;
+        (long long)ctx->kc * (long long)NR, entry_prec(ctx, b_prec)) / 4;
     if (n != want) {
         set_err(ctx, "packed blob size does not match N, K, the panel format or the tile "
                      "configuration");
@@ -1106,7 +1188,7 @@ static int wc_adopt(h618_ctx *ctx, uint64_t key, int N, int K, int b_prec, int t
 {
     long long want = panels_bytes(
         (long long)((N + NR - 1) / NR) * (long long)((K + ctx->kc - 1) / ctx->kc) *
-        (long long)ctx->kc * (long long)NR, panel_prec(b_prec)) / 4;
+        (long long)ctx->kc * (long long)NR, entry_prec(ctx, b_prec)) / 4;
     if (n != want) {
         set_err(ctx, "packed blob size does not match N, K, the panel format or the tile "
                      "configuration");
@@ -1151,14 +1233,17 @@ static int run_gemm(h618_ctx *ctx, int M, int N, int K,
 
     /* the panel format follows the cached weight when there is one, else the operands */
     int pp = w ? w->pp : panel_prec2(a_prec, b_prec);
-    const size_t bes = (size_t)pel_of(pp);
+    const size_t bes = (size_t)pel_of(pp);            /* bytes per element of B's panels */
+    const int w16 = !H618_F16_PANELS && pp == H618_F16;
+    if (w16) pp = H618_F32;                           /* A and the kernels stay fp32 */
     int npanels = (N + NR - 1) / NR;
     /* cached panels are all there already; an uncached B is packed nc columns at a time */
     int pblock = w ? npanels : ctx->nc / NR;
     if (pblock < 1) pblock = 1;
 
     int mrows_max = M < MBLOCK ? M : MBLOCK;
-    size_t need = (size_t)cdiv(mrows_max, MR) * MR * (size_t)(K < ctx->kc ? K : ctx->kc) * bes;
+    size_t need = (size_t)cdiv(mrows_max, MR) * MR * (size_t)(K < ctx->kc ? K : ctx->kc) *
+                  (size_t)pel_of(pp);
     if (need > ctx->bufA_bytes) {
         void *grown = realloc(ctx->bufA, need);
         if (!grown) {
@@ -1179,6 +1264,7 @@ static int run_gemm(h618_ctx *ctx, int M, int N, int K,
             g.M = M; g.N = N; g.K = K; g.kc = kc; g.k0 = k0;
             g.rows = rows; g.bufA = ctx->bufA;
             g.pp = pp;
+            g.w16 = w16;
             g.n12 = H618_HAS_12X8 && ctx->use12 && pp == H618_F32 ? rows / (3 * MR) * (3 * MR) : 0;
             g.a = (const char *)a + (size_t)mb * (size_t)lda * (a_prec == H618_F32 ? 4 : 2);
             g.lda = lda; g.a_prec = a_prec;
@@ -1301,6 +1387,7 @@ h618_ctx *h618_open(const char *opts)
     ctx->nc = arg_int(opts, "nc", 768);
     ctx->kc = arg_int(opts, "kc", 256);
     ctx->use12 = !arg_int(opts, "no12", 0);
+    ctx->wf16 = !H618_F16_PANELS && arg_int(opts, "wf16", 0) && ctx->kc <= W16_MAX_KC;
     ctx->cache_mb = arg_int(opts, "max_cache_mb", 128);
     if (ctx->threads < 1) ctx->threads = 1;
     if (ctx->threads > MAX_POOL) ctx->threads = MAX_POOL;
@@ -1345,6 +1432,11 @@ int h618_set_tiles(h618_ctx *ctx, int mc, int nc, int kc)
     if (!ctx || mc <= 0 || nc <= 0 || kc <= 0) return H618_ERR_INVAL;
     if (mc % MR) mc += MR - (mc % MR);
     if (nc % NR) nc += NR - (nc % NR);
+    if (ctx->wf16 && kc > W16_MAX_KC) {  /* a task widens one kc x NR panel on its stack */
+        snprintf(ctx->err, sizeof(ctx->err), "set_tiles: wf16 needs kc <= %d, got %d",
+                 W16_MAX_KC, kc);
+        return H618_ERR_INVAL;
+    }
     float *b = (float *)realloc(ctx->bufB, sizeof(float) * (size_t)nc * kc);
     if (!b) return H618_ERR_NOMEM;
     ctx->bufB = b;
@@ -1531,7 +1623,7 @@ long long h618_wcache_size_prec(h618_ctx *ctx, int N, int K, int b_prec)
     if (!ctx || N <= 0 || K <= 0) return 0;
     if (b_prec < H618_F32 || b_prec > H618_BF16) return 0;
     return panels_bytes((long long)((N + NR - 1) / NR) * (long long)((K + ctx->kc - 1) / ctx->kc)
-                        * (long long)ctx->kc * (long long)NR, panel_prec(b_prec)) / 4;
+                        * (long long)ctx->kc * (long long)NR, entry_prec(ctx, b_prec)) / 4;
 }
 
 /* the element type this build keeps a packed B of `b_prec` in (H618_F16 or H618_F32) - a
@@ -1540,6 +1632,12 @@ int h618_panel_prec(int b_prec)
 {
     if (b_prec < H618_F32 || b_prec > H618_BF16) return H618_F32;
     return panel_prec(b_prec);
+}
+
+int h618_ctx_panel_prec(h618_ctx *ctx, int b_prec)
+{
+    if (!ctx || b_prec < H618_F32 || b_prec > H618_BF16) return H618_F32;
+    return entry_prec(ctx, b_prec);
 }
 
 /* the packed panels depend on NR and on the k tile, so a blob is only valid while both match */

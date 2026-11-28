@@ -155,6 +155,8 @@ def _load():
     lib.h618_wcache_size_prec.restype = i64
     lib.h618_panel_prec.argtypes = [i]
     lib.h618_panel_prec.restype = i
+    lib.h618_ctx_panel_prec.argtypes = [vp, i]
+    lib.h618_ctx_panel_prec.restype = i
     lib.h618_wcache_layout.argtypes = [vp, ctypes.POINTER(i), ctypes.POINTER(i)]
     lib.h618_wcache_layout.restype = i
     lib.h618_wcache_export.argtypes = [vp, u64, fp, i64]
@@ -260,7 +262,7 @@ class H618:
 
     def panel_prec(self, b_prec):
         """H618_F32 or H618_F16: the element type a packed weight of `b_prec` is stored in."""
-        return int(self.lib.h618_panel_prec(int(b_prec)))
+        return int(self.lib.h618_ctx_panel_prec(self.ctx, int(b_prec)))
 
     def wcache_layout(self):
         """(kc, nr) - the tile configuration a packed blob is only valid under."""

@@ -1,0 +1,15 @@
+torch 2.15.0+cpu, 4 threads
+conv 1x1  64->128 56x56                torch    25.499 ms   kernels    26.508 ms   speedup  0.96x   max_rel_diff 0.0e+00
+conv 1x1 256->512 14x14                torch     6.433 ms   kernels     5.683 ms   speedup  1.13x   max_rel_diff 0.0e+00
+conv 1x1 512->512 14x14                torch    11.819 ms   kernels     9.593 ms   speedup  1.23x   max_rel_diff 6.8e-07
+conv 3x3  32->32  112x112              torch    26.355 ms   kernels   100.231 ms   speedup  0.26x   max_rel_diff 1.1e-06
+conv 3x3  64->64  56x56                torch    18.391 ms   kernels    58.405 ms   speedup  0.31x   max_rel_diff 1.2e-06
+conv 3x3 128->128 28x28                torch    20.235 ms   kernels    40.798 ms   speedup  0.50x   max_rel_diff 1.5e-06
+conv 3x3 256->256 14x14                torch    21.477 ms   kernels    26.359 ms   speedup  0.81x   max_rel_diff 2.1e-06
+attention encode h=8 q=128 kv=128 d=64 torch     2.742 ms   kernels    13.837 ms   speedup  0.20x   max_rel_diff 6.1e-07
+attention encode h=12 q=197 kv=197 d=64 torch     9.001 ms   kernels    41.005 ms   speedup  0.22x   max_rel_diff 4.9e-07
+attention encode h=8 q=512 kv=512 d=64 torch    38.526 ms   kernels   126.295 ms   speedup  0.31x   max_rel_diff 1.5e-06
+attention decode h=8 q=1 kv=256 d=64   torch     0.262 ms   kernels     7.263 ms   speedup  0.04x   max_rel_diff 6.2e-07
+attention decode h=8 q=1 kv=1024 d=64  torch     1.180 ms   kernels    20.955 ms   speedup  0.06x   max_rel_diff 8.0e-07
+attention decode h=8 q=1 kv=4096 d=64  torch     3.662 ms   kernels    83.914 ms   speedup  0.04x   max_rel_diff 2.1e-06
+RESULT: OK

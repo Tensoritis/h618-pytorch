@@ -1,0 +1,154 @@
+{
+ "torch": "2.15.0+cpu",
+ "build": "h618_neon MR=4 NR=8 neon=yes sync=pthread f16=- panels=f32 k12x8=yes",
+ "machine": "aarch64",
+ "threads": [
+  4
+ ],
+ "min_macs": 16384,
+ "mkldnn": true,
+ "affinity": [
+  0,
+  1,
+  2,
+  3
+ ],
+ "env": {
+  "H618_NEON_LIB": "$HOME/a733-work/h618/repo/csrc/libh618_neon.so",
+  "H618_OPTS": "wf16=1"
+ },
+ "auto_min_macs": {
+  "4": [
+   4611686018427387904,
+   65536
+  ]
+ },
+ "rows": [
+  {
+   "model": "mlp",
+   "title": "MLP 784-2048-2048-1024-10",
+   "phase": "infer",
+   "batch": 1,
+   "temp_after_c": 55.385,
+   "runs": {
+    "4": {
+     "torch": {
+      "diff": 0.0,
+      "ms": 42.930042021907866,
+      "reps": 71
+     },
+     "auto": {
+      "diff": 0.00025716169346846337,
+      "ms": 10.099124498083256,
+      "reps": 298
+     }
+    }
+   }
+  },
+  {
+   "model": "mlp",
+   "title": "MLP 784-2048-2048-1024-10",
+   "phase": "infer",
+   "batch": 32,
+   "temp_after_c": 59.192,
+   "runs": {
+    "4": {
+     "torch": {
+      "diff": 0.0,
+      "ms": 92.6508330157958,
+      "reps": 33
+     },
+     "auto": {
+      "diff": 0.0002467991101100594,
+      "ms": 45.64875000505708,
+      "reps": 66
+     }
+    }
+   }
+  },
+  {
+   "model": "encoder",
+   "title": "Encoder 6L d384, seq 128",
+   "phase": "infer",
+   "batch": 1,
+   "temp_after_c": 57.41,
+   "runs": {
+    "4": {
+     "torch": {
+      "diff": 0.0,
+      "ms": 328.60150100896135,
+      "reps": 11
+     },
+     "auto": {
+      "diff": 0.0001263360729106648,
+      "ms": 279.87620848580264,
+      "reps": 12
+     }
+    }
+   }
+  },
+  {
+   "model": "encoder",
+   "title": "Encoder 6L d384, seq 128",
+   "phase": "infer",
+   "batch": 8,
+   "temp_after_c": 65.024,
+   "runs": {
+    "4": {
+     "torch": {
+      "diff": 0.0,
+      "ms": 2997.0286680036224,
+      "reps": 9
+     },
+     "auto": {
+      "diff": 0.00017875830469607043,
+      "ms": 1814.7286259918474,
+      "reps": 9
+     }
+    }
+   }
+  },
+  {
+   "model": "vit",
+   "title": "ViT-Tiny/16, 224x224",
+   "phase": "infer",
+   "batch": 1,
+   "temp_after_c": 62.999,
+   "runs": {
+    "4": {
+     "torch": {
+      "diff": 0.0,
+      "ms": 332.6063124986831,
+      "reps": 12
+     },
+     "auto": {
+      "diff": 0.0006357728787538175,
+      "ms": 303.17208348424174,
+      "reps": 12
+     }
+    }
+   }
+  },
+  {
+   "model": "llm-decode",
+   "title": "Llama-like 8L d576, 1 token + 256 cached",
+   "phase": "infer",
+   "batch": 1,
+   "temp_after_c": 54.251,
+   "runs": {
+    "4": {
+     "torch": {
+      "diff": 0.0,
+      "ms": 314.83312498312443,
+      "reps": 11
+     },
+     "auto": {
+      "diff": 0.0002459813819845783,
+      "ms": 119.36370801413432,
+      "reps": 27
+     }
+    }
+   }
+  }
+ ]
+}

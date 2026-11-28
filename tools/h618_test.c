@@ -325,6 +325,100 @@ static void test_wcache_f16(h618_ctx *ctx)
     free(b);
 }
 
+/* ---- weight-only fp16 (option wf16=1) ------------------------------------ */
+/* multiples of 1/256 in [-4, 4) are exact in fp16, so a cached fp16 weight must reproduce the
+ * fp32 result: anything else is an indexing or conversion bug, not rounding */
+static float exact_f16_value(void)
+{
+    return (float)(rand() % 2048 - 1024) / 256.f;
+}
+
+static void test_wf16(int threads)
+{
+    char opt[64];
+    snprintf(opt, sizeof(opt), "wf16=1,threads=%d,max_cache_mb=256", threads);
+    h618_ctx *ctx = h618_open(opt);
+    CHECK(ctx != NULL, "open with wf16");
+    if (!ctx) return;
+    const int fml = h618_panel_prec(H618_F16) == H618_F16;     /* FML builds ignore wf16 */
+    static const int Ms[] = {1, 2, 3, 4, 5, 11, 12, 13, 25, 300};
+    static const int NK[][2] = {{1, 1}, {7, 3}, {8, 4}, {9, 5}, {130, 255}, {64, 257},
+                                {200, 700}, {1024, 256}};
+    for (int s = 0; s < (int)(sizeof(NK) / sizeof(NK[0])); s++) {
+        const int N = NK[s][0], K = NK[s][1], tb = s & 1;
+        float *b = (float *)malloc(sizeof(float) * (size_t)N * K);
+        float *bias = (float *)malloc(sizeof(float) * (size_t)N);
+        for (long i = 0; i < (long)N * K; i++) b[i] = exact_f16_value();
+        for (int j = 0; j < N; j++) bias[j] = exact_f16_value();
+        CHECK(h618_wcache_pack(ctx, 77, N, K, b, tb ? K : N, H618_F32, tb) == H618_OK,
+              "wf16 pack N=%d K=%d", N, K);
+        if (!fml)
+            CHECK(h618_ctx_panel_prec(ctx, H618_F32) == H618_F16, "wf16 panels are fp16");
+        for (int m = 0; m < (int)(sizeof(Ms) / sizeof(Ms[0])); m++) {
+            const int M = Ms[m], relu = m & 1;
+            float *a = (float *)make_matrix(M, K, H618_F32, -1.f, 1.f);
+            float *c = (float *)malloc(sizeof(float) * (size_t)M * N);
+            int rc = h618_wcache_gemm(ctx, 77, M, N, K, a, K, H618_F32, c, N, H618_F32, 0,
+                                      bias, relu);
+            double worst = 0.0;
+            for (int i = 0; i < M && rc == H618_OK; i++)
+                for (int j = 0; j < N; j++) {
+                    double v = bias[j];
+                    for (int k = 0; k < K; k++)
+                        v += (double)a[(long)i * K + k] *
+                             b[tb ? (long)j * K + k : (long)k * N + j];
+                    if (relu && v < 0) v = 0;
+                    double e = fabs(c[(long)i * N + j] - v) / (1.0 + fabs(v));
+                    if (e > worst) worst = e;
+                }
+            CHECK(rc == H618_OK && worst < 1e-4, "wf16 M=%d N=%d K=%d tb=%d relu=%d rc=%d err=%.2e",
+                  M, N, K, tb, relu, rc, worst);
+            free(a);
+            free(c);
+        }
+        /* the blob is half the size, and adopted panels work where they lie */
+        long long sz = h618_wcache_size_prec(ctx, N, K, H618_F32);
+        if (!fml)
+            CHECK(sz > 0 && sz <= h618_wcache_size(ctx, N, K) / 2 + 1, "wf16 blob is half size");
+        float *blob = (float *)malloc((size_t)sz * sizeof(float));
+        CHECK(h618_wcache_export(ctx, 77, blob, sz) == sz, "wf16 export");
+        h618_wcache_drop(ctx, 77);
+        CHECK(h618_wcache_adopt(ctx, 77, N, K, H618_F32, tb, blob, sz, 1) == H618_OK,
+              "wf16 adopt (%s)", h618_last_error(ctx));
+        h618_wcache_drop(ctx, 77);
+        free(blob);
+        free(b);
+        free(bias);
+    }
+    /* retiling must not grow kc past the widened panel that wf16 keeps on the stack */
+    if (!fml) {
+        CHECK(h618_set_tiles(ctx, 128, 256, 2048) == H618_ERR_INVAL,
+              "wf16 refuses kc above its limit");
+        CHECK(h618_set_tiles(ctx, 128, 256, 1024) == H618_OK, "wf16 accepts kc at its limit");
+        const int M = 12, N = 40, K = 2500;
+        float *a = (float *)make_matrix(M, K, H618_F32, -1.f, 1.f);
+        float *b = (float *)malloc(sizeof(float) * (size_t)N * K);
+        float *c = (float *)malloc(sizeof(float) * (size_t)M * N);
+        for (long i = 0; i < (long)N * K; i++) b[i] = exact_f16_value();
+        int rc = h618_wcache_pack(ctx, 78, N, K, b, N, H618_F32, 0);
+        if (rc == H618_OK)
+            rc = h618_wcache_gemm(ctx, 78, M, N, K, a, K, H618_F32, c, N, H618_F32, 0, NULL, 0);
+        double worst = 0.0;
+        for (int i = 0; i < M && rc == H618_OK; i++)
+            for (int j = 0; j < N; j++) {
+                double v = 0.0;
+                for (int k = 0; k < K; k++) v += (double)a[(long)i * K + k] * b[(long)k * N + j];
+                double e = fabs(c[(long)i * N + j] - v) / (1.0 + fabs(v));
+                if (e > worst) worst = e;
+            }
+        CHECK(rc == H618_OK && worst < 1e-4, "wf16 at kc=1024 rc=%d err=%.2e", rc, worst);
+        free(a);
+        free(b);
+        free(c);
+    }
+    h618_close(ctx);
+}
+
 /* ---- element-wise -------------------------------------------------------- */
 static void test_elementwise(h618_ctx *ctx)
 {
@@ -502,6 +596,8 @@ int main(int argc, char **argv)
     test_gemm_shapes(ctx);
     test_wcache(ctx);
     test_wcache_f16(ctx);
+    test_wf16(1);
+    test_wf16(threads);
     test_elementwise(ctx);
 
     /* and again with the worker pool */

@@ -1,0 +1,41 @@
+temps_c start: 45.0 43.6 44.7 45.0
+egl 1.4
+vendor   Panfrost
+renderer Mali-G31 (Panfrost)
+version  OpenGL ES 3.1 Mesa 22.3.6
+max_workgroup_invocations 256
+max_ssbo_bytes 134217728
+max_shared_bytes 32768
+== dispatch latency
+dispatch_roundtrip_us median=228 p90=301
+== arithmetic (8 vec4 multiply-add chains)
+alu precision=highp gflops=6.22 dispatch_ms=21.6
+alu precision=mediump gflops=6.24 dispatch_ms=21.5
+== memory read
+memory_read gb_s=1.25 dispatch_ms=13.5 check=ok
+== matmul C = A[M,K] @ B[K,N], fp32; CPU uses the cached-weight kernels
+gpu M=8 N=1024 K=1024 tile=4 compute_gflops=1.79 with_transfers_gflops=1.62 rows_per_dispatch=4 rel_err=5.7e-07 ok
+gpu M=8 N=1024 K=1024 tile=8 compute_gflops=0.17 with_transfers_gflops=0.17 rows_per_dispatch=4 rel_err=5.7e-07 ok
+cpu_alone M=8 threads=4 gflops=8.09
+together M=8 cpu_threads=4 cpu=6.78 gpu=1.62 sum=8.40 vs_cpu_alone=1.04x
+together M=8 cpu_threads=3 cpu=6.40 gpu=1.64 sum=8.04 vs_cpu_alone=0.99x
+temps_c after shape: 51.7 53.3 58.5 51.9
+gpu M=32 N=1024 K=1024 tile=4 compute_gflops=1.74 with_transfers_gflops=1.62 rows_per_dispatch=8 rel_err=5.7e-07 ok
+gpu M=32 N=1024 K=1024 tile=8 compute_gflops=0.12 with_transfers_gflops=0.12 rows_per_dispatch=4 rel_err=3.4e-01 WRONG
+cpu_alone M=32 threads=4 gflops=15.08
+together M=32 cpu_threads=4 cpu=13.76 gpu=1.61 sum=15.37 vs_cpu_alone=1.02x
+together M=32 cpu_threads=3 cpu=12.06 gpu=1.62 sum=13.68 vs_cpu_alone=0.91x
+temps_c after shape: 52.9 55.2 60.7 52.7
+gpu M=128 N=1024 K=1024 tile=4 compute_gflops=1.74 with_transfers_gflops=1.59 rows_per_dispatch=8 rel_err=5.8e-07 ok
+gpu M=128 N=1024 K=1024 tile=8 compute_gflops=0.12 with_transfers_gflops=0.12 rows_per_dispatch=4 rel_err=8.5e-01 WRONG
+cpu_alone M=128 threads=4 gflops=16.74
+together M=128 cpu_threads=4 cpu=15.52 gpu=1.53 sum=17.05 vs_cpu_alone=1.02x
+together M=128 cpu_threads=3 cpu=12.64 gpu=1.61 sum=14.25 vs_cpu_alone=0.85x
+temps_c after shape: 53.2 55.1 60.1 53.5
+gpu M=512 N=512 K=512 tile=4 compute_gflops=2.12 with_transfers_gflops=1.74 rows_per_dispatch=32 rel_err=4.0e-07 ok
+gpu M=512 N=512 K=512 tile=8 compute_gflops=0.14 with_transfers_gflops=0.14 rows_per_dispatch=4 rel_err=4.1e-07 ok
+cpu_alone M=512 threads=4 gflops=17.39
+together M=512 cpu_threads=4 cpu=15.41 gpu=1.74 sum=17.15 vs_cpu_alone=0.99x
+together M=512 cpu_threads=3 cpu=12.64 gpu=1.85 sum=14.49 vs_cpu_alone=0.83x
+temps_c after shape: 53.7 55.8 61.4 53.4
+GATE: add a GPU backend only if some `together` line reaches 1.15x.

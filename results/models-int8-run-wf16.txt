@@ -1,0 +1,9 @@
+torch 2.15.0+cpu, 4 threads, H618_OPTS='wf16=1', engine onednn
+one Linear 2048->2048 | batch 1 | torch 21.12 ms | kernels 3.29 ms 6.41x diff 2.2e-04 | 52 C
+one Linear 2048->2048 | batch 8 | torch 28.43 ms | kernels 9.41 ms 3.02x diff 2.2e-04 | 58 C
+one Linear 2048->2048 | batch 64 | torch 69.27 ms | kernels 40.06 ms 1.73x diff 2.2e-04 | 59 C
+MLP 784-2048-2048-1024-10 | batch 1 | torch 43.19 ms | kernels 9.97 ms 4.33x diff 2.2e-04 | 53 C
+MLP 784-2048-2048-1024-10 | batch 32 | torch 93.18 ms | kernels 45.05 ms 2.07x diff 2.5e-04 | 58 C
+Llama-like 8L d576, 1 token + 256 cached | batch 1 | torch 308.75 ms | kernels 118.89 ms 2.60x diff 2.5e-04 | 53 C
+Encoder 6L d384, seq 128 | batch 1 | torch 328.15 ms | kernels 277.06 ms 1.18x diff 1.9e-04 | 58 C
+ViT-Tiny/16, 224x224 | batch 1 | torch 324.82 ms | kernels 298.84 ms 1.09x diff 7.0e-04 | 57 C

@@ -1,0 +1,42 @@
+layout
+  ok   tile configuration reported  (kc=256 nr=8)
+  ok   padded size  (163840 floats)
+in-process
+  ok   panels exported
+  ok   second call reuses the panels
+  ok   a copy packs separately and agrees
+disk round trip
+  ok   first call packs and writes
+  ok   one blob on disk  (/tmp/h618wc-ihfbrr_4)
+  ok   second call imports
+  ok   the blob is mapped, not copied  (1)
+  ok   import is bitwise identical to packing
+identity
+  ok   new weights are not served from the old blob
+  ok   ...and the new blob is reused
+  ok   another stamp does not match the blobs
+  ok   strict mode packs and writes
+damaged blobs
+  ok   truncated blob is ignored
+  ok   mismatched header is ignored
+  ok   missing blob is packed again
+precisions
+  ok   the f16 blob follows the panel format  (panels=f16 81920 of 163840 slots)
+  ok   export returns exactly the panel size  (81920 vs 81920)
+  ok   one blob per precision  ({'pack': 8, 'import': 5, 'write': 6, 'miss': 6, 'refused': 0})
+  ok   the f16 blob is not used for f32
+  ok   f16 result matches what was packed
+  ok   f32 import is bitwise the earlier result
+  ok   f16 stays close to f32  (max relative diff 1.76e-04)
+prepack
+  ok   prepack packs the model and writes the blobs  ({'dir': '/tmp/h618wc-ihfbrr_4', 'entries': 2, 'saved': 2, 'seconds': 0.027} files=2 ['e186cd6bf1fc0e674c33f33fd0d386c7.wpack', '16f33683ad2845fe3a9d2332852336f0.wpack'])
+  ok   the next forward adopts the prepacked blobs  ({'pack': 10, 'import': 9, 'write': 8, 'miss': 8, 'refused': 0})
+bookkeeping
+  ok   clear unmaps the adopted blobs  (0)
+  ok   names are listed  (['q', 'r'])
+  ok   drop removes one name
+  ok   clear empties memory but keeps the blobs
+  ok   disk cache off
+  ok   clearing again is harmless
+
+32/32 checks passed

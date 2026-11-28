@@ -40,7 +40,9 @@ typedef struct {
     long long  cache_hits;
 } h618_stats;
 
-/* opts: NULL or "threads=N,max_cache_mb=M,mc=A,nc=B,kc=C" (any subset). */
+/* opts: NULL or "threads=N,max_cache_mb=M,mc=A,nc=B,kc=C" (any subset). Also "wf16=1" (keep
+ * cached weights as fp16 and widen them while multiplying; A and the sums stay fp32; needs
+ * kc <= 1024) and "no12=1" (switch the 12x8 kernel off). */
 h618_ctx   *h618_open(const char *opts);
 void        h618_close(h618_ctx *ctx);
 int         h618_set_threads(h618_ctx *ctx, int n);
@@ -84,7 +86,8 @@ int h618_set_wcache_mb(h618_ctx *ctx, int mb);
  * returns the `owner` handle while the entry lives, so the caller knows when to unmap. */
 long long h618_wcache_size(h618_ctx *ctx, int N, int K);              /* float32 panels */
 long long h618_wcache_size_prec(h618_ctx *ctx, int N, int K, int b_prec);
-int       h618_panel_prec(int b_prec);          /* H618_F16 or H618_F32: the panel format */
+int       h618_panel_prec(int b_prec);          /* H618_F16 or H618_F32: the build's format */
+int       h618_ctx_panel_prec(h618_ctx *ctx, int b_prec);   /* ...this context's (wf16) */
 int       h618_wcache_layout(h618_ctx *ctx, int *kc, int *nr);
 long long h618_wcache_export(h618_ctx *ctx, uint64_t key, float *dst, long long cap);
 int       h618_wcache_import(h618_ctx *ctx, uint64_t key, int N, int K, int b_prec,

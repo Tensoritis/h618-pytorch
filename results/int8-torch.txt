@@ -1,0 +1,78 @@
+torch 2.15.0+cpu  quantized engines: ['qnnpack', 'onednn', 'x86', 'fbgemm']
+threads=1 N=256 K=256 torch-fp32 gflops=0.20
+$HOME/a733-work/venv/lib/python3.11/site-packages/torch/_ops.py:1350: UserWarning: Currently, qnnpack incorrectly ignores reduce_range when it is set to true; this may change in a future release. (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/native/quantized/cpu/qlinear_dynamic.cpp:251.)
+  return self._op(*args, **kwargs)
+threads=1 N=256 K=256 torch-int8[qnnpack] gflops=0.40 rel_err_vs_fp32=5.9e-03
+threads=1 N=256 K=256 torch-int8[onednn] gflops=0.42 rel_err_vs_fp32=8.9e-03
+threads=1 N=256 K=256 torch-int8[x86] gflops=0.42 rel_err_vs_fp32=8.9e-03
+threads=1 N=256 K=256 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=1 N=1024 K=1024 torch-fp32 gflops=0.23
+threads=1 N=1024 K=1024 torch-int8[qnnpack] gflops=1.86 rel_err_vs_fp32=5.4e-03
+threads=1 N=1024 K=1024 torch-int8[onednn] gflops=2.75 rel_err_vs_fp32=8.5e-03
+threads=1 N=1024 K=1024 torch-int8[x86] gflops=2.72 rel_err_vs_fp32=8.5e-03
+threads=1 N=1024 K=1024 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=1 N=2048 K=2048 torch-fp32 gflops=0.21
+threads=1 N=2048 K=2048 torch-int8[qnnpack] gflops=2.20 rel_err_vs_fp32=5.6e-03
+threads=1 N=2048 K=2048 torch-int8[onednn] gflops=3.99 rel_err_vs_fp32=8.5e-03
+threads=1 N=2048 K=2048 torch-int8[x86] gflops=4.00 rel_err_vs_fp32=8.5e-03
+threads=1 N=2048 K=2048 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=1 N=4096 K=1024 torch-fp32 gflops=0.25
+threads=1 N=4096 K=1024 torch-int8[qnnpack] gflops=2.18 rel_err_vs_fp32=5.4e-03
+threads=1 N=4096 K=1024 torch-int8[onednn] gflops=4.17 rel_err_vs_fp32=8.5e-03
+threads=1 N=4096 K=1024 torch-int8[x86] gflops=4.11 rel_err_vs_fp32=8.5e-03
+threads=1 N=4096 K=1024 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=1 N=1024 K=4096 torch-fp32 gflops=0.21
+threads=1 N=1024 K=4096 torch-int8[qnnpack] gflops=2.18 rel_err_vs_fp32=5.4e-03
+threads=1 N=1024 K=4096 torch-int8[onednn] gflops=4.02 rel_err_vs_fp32=8.6e-03
+threads=1 N=1024 K=4096 torch-int8[x86] gflops=3.88 rel_err_vs_fp32=8.6e-03
+threads=1 N=1024 K=4096 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=2 N=256 K=256 torch-fp32 gflops=0.12
+threads=2 N=256 K=256 torch-int8[qnnpack] gflops=0.40 rel_err_vs_fp32=5.9e-03
+threads=2 N=256 K=256 torch-int8[onednn] gflops=0.43 rel_err_vs_fp32=8.9e-03
+threads=2 N=256 K=256 torch-int8[x86] gflops=0.43 rel_err_vs_fp32=8.9e-03
+threads=2 N=256 K=256 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=2 N=1024 K=1024 torch-fp32 gflops=0.29
+threads=2 N=1024 K=1024 torch-int8[qnnpack] gflops=1.78 rel_err_vs_fp32=5.4e-03
+threads=2 N=1024 K=1024 torch-int8[onednn] gflops=2.83 rel_err_vs_fp32=8.5e-03
+threads=2 N=1024 K=1024 torch-int8[x86] gflops=2.72 rel_err_vs_fp32=8.5e-03
+threads=2 N=1024 K=1024 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=2 N=2048 K=2048 torch-fp32 gflops=0.29
+threads=2 N=2048 K=2048 torch-int8[qnnpack] gflops=2.18 rel_err_vs_fp32=5.6e-03
+threads=2 N=2048 K=2048 torch-int8[onednn] gflops=4.01 rel_err_vs_fp32=8.5e-03
+threads=2 N=2048 K=2048 torch-int8[x86] gflops=3.97 rel_err_vs_fp32=8.5e-03
+threads=2 N=2048 K=2048 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=2 N=4096 K=1024 torch-fp32 gflops=0.33
+threads=2 N=4096 K=1024 torch-int8[qnnpack] gflops=2.15 rel_err_vs_fp32=5.4e-03
+threads=2 N=4096 K=1024 torch-int8[onednn] gflops=4.11 rel_err_vs_fp32=8.5e-03
+threads=2 N=4096 K=1024 torch-int8[x86] gflops=4.13 rel_err_vs_fp32=8.5e-03
+threads=2 N=4096 K=1024 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=2 N=1024 K=4096 torch-fp32 gflops=0.30
+threads=2 N=1024 K=4096 torch-int8[qnnpack] gflops=2.17 rel_err_vs_fp32=5.4e-03
+threads=2 N=1024 K=4096 torch-int8[onednn] gflops=3.90 rel_err_vs_fp32=8.6e-03
+threads=2 N=1024 K=4096 torch-int8[x86] gflops=4.01 rel_err_vs_fp32=8.6e-03
+threads=2 N=1024 K=4096 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=4 N=256 K=256 torch-fp32 gflops=0.22
+threads=4 N=256 K=256 torch-int8[qnnpack] gflops=0.40 rel_err_vs_fp32=5.9e-03
+threads=4 N=256 K=256 torch-int8[onednn] gflops=0.42 rel_err_vs_fp32=8.9e-03
+threads=4 N=256 K=256 torch-int8[x86] gflops=0.42 rel_err_vs_fp32=8.9e-03
+threads=4 N=256 K=256 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=4 N=1024 K=1024 torch-fp32 gflops=0.36
+threads=4 N=1024 K=1024 torch-int8[qnnpack] gflops=1.78 rel_err_vs_fp32=5.4e-03
+threads=4 N=1024 K=1024 torch-int8[onednn] gflops=2.72 rel_err_vs_fp32=8.5e-03
+threads=4 N=1024 K=1024 torch-int8[x86] gflops=2.67 rel_err_vs_fp32=8.5e-03
+threads=4 N=1024 K=1024 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=4 N=2048 K=2048 torch-fp32 gflops=0.39
+threads=4 N=2048 K=2048 torch-int8[qnnpack] gflops=2.18 rel_err_vs_fp32=5.6e-03
+threads=4 N=2048 K=2048 torch-int8[onednn] gflops=4.04 rel_err_vs_fp32=8.5e-03
+threads=4 N=2048 K=2048 torch-int8[x86] gflops=4.06 rel_err_vs_fp32=8.5e-03
+threads=4 N=2048 K=2048 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=4 N=4096 K=1024 torch-fp32 gflops=0.43
+threads=4 N=4096 K=1024 torch-int8[qnnpack] gflops=2.15 rel_err_vs_fp32=5.4e-03
+threads=4 N=4096 K=1024 torch-int8[onednn] gflops=4.14 rel_err_vs_fp32=8.5e-03
+threads=4 N=4096 K=1024 torch-int8[x86] gflops=4.16 rel_err_vs_fp32=8.5e-03
+threads=4 N=4096 K=1024 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
+threads=4 N=1024 K=4096 torch-fp32 gflops=0.38
+threads=4 N=1024 K=4096 torch-int8[qnnpack] gflops=2.18 rel_err_vs_fp32=5.4e-03
+threads=4 N=1024 K=4096 torch-int8[onednn] gflops=4.01 rel_err_vs_fp32=8.6e-03
+threads=4 N=1024 K=4096 torch-int8[x86] gflops=3.98 rel_err_vs_fp32=8.6e-03
+threads=4 N=1024 K=4096 torch-int8[fbgemm] unavailable: RuntimeError: unknown architecure
