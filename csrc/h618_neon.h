@@ -96,6 +96,18 @@ int       h618_wcache_adopt(h618_ctx *ctx, uint64_t key, int N, int K, int b_pre
                             int transpose_b, const float *panels, long long n, uint64_t owner);
 long long h618_wcache_owner(h618_ctx *ctx, uint64_t key);
 
+/* INT8 linear, inference only: C[M,N] = A[M,K] @ B (+ bias) (ReLU) with B in int8.
+ * h618_i8_pack() quantizes a float32 weight once ([K,N], or [N,K] with transpose_w=1) with one
+ * scale per output column; `packed` takes h618_i8_size(N, K) bytes and `scales` takes N
+ * rounded up to a multiple of 8 floats. Both belong to the caller. h618_i8_gemm() quantizes
+ * each row of A with its own scale. K is limited to 131072. Meant for small M. */
+long long h618_i8_size(int N, int K);                  /* 0 if the shape is not supported */
+int h618_i8_pack(h618_ctx *ctx, int N, int K, const float *w, int ldw, int transpose_w,
+                 int8_t *packed, float *scales);
+int h618_i8_gemm(h618_ctx *ctx, int M, int N, int K, const float *a, int lda,
+                 const int8_t *packed, const float *scales, float *c, int ldc,
+                 const float *bias, int relu);
+
 /* Fused element-wise kernels (float32, in place unless noted). */
 int h618_silu(h618_ctx *ctx, float *x, long long n);
 int h618_gelu(h618_ctx *ctx, float *x, long long n, int approximate);   /* 0: erf, 1: tanh */

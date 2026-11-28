@@ -325,6 +325,103 @@ static void test_wcache_f16(h618_ctx *ctx)
     free(b);
 }
 
+/* ---- INT8 linear --------------------------------------------------------- */
+/* the reference quantizes the same way in plain C, so the integer sums must agree exactly */
+static void ref_quant(const float *x, long step, int n, int *q, float *scale)
+{
+    float top = 0.f;
+    for (int i = 0; i < n; i++) if (fabsf(x[i * step]) > top) top = fabsf(x[i * step]);
+    const float inv = top > 1e-30f ? 127.f / top : 0.f;
+    for (int i = 0; i < n; i++) q[i] = (int)lrintf(x[i * step] * inv);
+    *scale = top > 1e-30f ? top / 127.f : 0.f;
+}
+
+static void test_int8(int threads)
+{
+    char opt[32];
+    snprintf(opt, sizeof(opt), "threads=%d", threads);
+    h618_ctx *ctx = h618_open(opt);
+    CHECK(ctx != NULL, "open for int8");
+    if (!ctx) return;
+    static const int Ms[] = {1, 2, 3, 7, 33, 300};
+    static const int NK[][2] = {{1, 1}, {7, 3}, {8, 8}, {9, 13}, {130, 255}, {64, 257},
+                                {200, 700}, {1024, 512}};
+    for (int s = 0; s < (int)(sizeof(NK) / sizeof(NK[0])); s++) {
+        const int N = NK[s][0], K = NK[s][1], tw = s & 1;
+        const int N8 = (N + 7) & ~7;
+        float *w = (float *)make_matrix(N, K, H618_F32, -1.f, 1.f);   /* any layout */
+        float *bias = (float *)make_matrix(1, N, H618_F32, -1.f, 1.f);
+        const long long bytes = h618_i8_size(N, K);
+        CHECK(bytes == (long long)N8 * ((K + 7) & ~7), "i8 size N=%d K=%d", N, K);
+        int8_t *packed = (int8_t *)malloc((size_t)bytes + 1);
+        float *scales = (float *)malloc(sizeof(float) * (size_t)(N8 + 1));
+        packed[bytes] = 99;
+        scales[N8] = 123.f;
+        CHECK(h618_i8_pack(ctx, N, K, w, tw ? K : N, tw, packed, scales) == H618_OK, "i8 pack");
+        CHECK(packed[bytes] == 99 && scales[N8] == 123.f, "i8 pack stays inside its buffers");
+        int *qw = (int *)malloc(sizeof(int) * (size_t)N * K);
+        float *sw = (float *)malloc(sizeof(float) * (size_t)N);
+        int *tmp = (int *)malloc(sizeof(int) * (size_t)K);
+        for (int j = 0; j < N; j++) {
+            ref_quant(tw ? w + (long)j * K : w + j, tw ? 1 : N, K, tmp, &sw[j]);
+            for (int k = 0; k < K; k++) qw[(long)j * K + k] = tmp[k];
+        }
+        for (int m = 0; m < (int)(sizeof(Ms) / sizeof(Ms[0])); m++) {
+            const int M = Ms[m], relu = m & 1, with_bias = (m >> 1) & 1;
+            const int lda = K + (m % 3), ldc = N + (m % 2) * 3;
+            float *a = (float *)make_matrix(M, lda, H618_F32, -2.f, 2.f);
+            float *c = (float *)malloc(sizeof(float) * (size_t)M * ldc);
+            for (long i = 0; i < (long)M * ldc; i++) c[i] = 777.f;
+            int rc = h618_i8_gemm(ctx, M, N, K, a, lda, packed, scales, c, ldc,
+                                  with_bias ? bias : NULL, relu);
+            double worst = 0.0;
+            int spill = 0;
+            for (int i = 0; i < M && rc == H618_OK; i++) {
+                float sa;
+                ref_quant(a + (long)i * lda, 1, K, tmp, &sa);
+                for (int j = 0; j < N; j++) {
+                    long long sum = 0;
+                    for (int k = 0; k < K; k++) sum += (long long)tmp[k] * qw[(long)j * K + k];
+                    float v = (float)sum * (sw[j] * sa);
+                    if (with_bias) v += bias[j];
+                    if (relu && v < 0) v = 0;
+                    double e = fabs(c[(long)i * ldc + j] - v) / (1.0 + fabs(v));
+                    if (e > worst) worst = e;
+                }
+                for (int j = N; j < ldc; j++) spill += c[(long)i * ldc + j] != 777.f;
+            }
+            CHECK(rc == H618_OK && worst < 1e-6 && !spill,
+                  "i8 M=%d N=%d K=%d tw=%d relu=%d rc=%d err=%.2e spill=%d",
+                  M, N, K, tw, relu, rc, worst, spill);
+            free(a);
+            free(c);
+        }
+        free(w); free(bias); free(packed); free(scales); free(qw); free(sw); free(tmp);
+    }
+    /* zero rows give zeros; a row with Inf or NaN must not turn into plausible numbers */
+    {
+        enum { N = 16, K = 24 };
+        float w[N * K], a[4 * K], c[4 * N], scales[N];
+        int8_t packed[N * K];
+        for (int i = 0; i < N * K; i++) w[i] = 1.f;
+        for (int i = 0; i < 4 * K; i++) a[i] = 1.f;
+        for (int i = 0; i < K; i++) a[i] = 0.f;
+        a[K + 5] = INFINITY;                     /* inside the vector part */
+        a[2 * K + K - 1] = NAN;
+        CHECK(h618_i8_pack(ctx, N, K, w, N, 0, packed, scales) == H618_OK, "i8 pack ones");
+        CHECK(h618_i8_gemm(ctx, 4, N, K, a, K, packed, scales, c, N, NULL, 0) == H618_OK,
+              "i8 special rows");
+        CHECK(c[0] == 0.f && c[N - 1] == 0.f, "i8 zero row");
+        CHECK(isnan(c[N]) && isnan(c[2 * N]), "i8 non-finite rows give NaN");
+        CHECK(fabsf(c[3 * N] - (float)K) < 1e-3f, "i8 neighbour row is unaffected");
+        w[3] = NAN;
+        CHECK(h618_i8_pack(ctx, N, K, w, N, 0, packed, scales) == H618_ERR_INVAL,
+              "i8 refuses a non-finite weight");
+        CHECK(h618_i8_size(8, 131073) == 0 && h618_i8_size(0, 8) == 0, "i8 shape limits");
+    }
+    h618_close(ctx);
+}
+
 /* ---- weight-only fp16 (option wf16=1) ------------------------------------ */
 /* multiples of 1/256 in [-4, 4) are exact in fp16, so a cached fp16 weight must reproduce the
  * fp32 result: anything else is an indexing or conversion bug, not rounding */
@@ -598,6 +695,8 @@ int main(int argc, char **argv)
     test_wcache_f16(ctx);
     test_wf16(1);
     test_wf16(threads);
+    test_int8(1);
+    test_int8(threads);
     test_elementwise(ctx);
 
     /* and again with the worker pool */

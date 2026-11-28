@@ -168,6 +168,13 @@ def _load():
     lib.h618_wcache_owner.argtypes = [vp, u64]
     lib.h618_wcache_owner.restype = i64
 
+    lib.h618_i8_size.argtypes = [i, i]
+    lib.h618_i8_size.restype = i64
+    lib.h618_i8_pack.argtypes = [vp, i, i, fp, i, i, fp, fp]
+    lib.h618_i8_pack.restype = i
+    lib.h618_i8_gemm.argtypes = [vp, i, i, i, fp, i, fp, fp, fp, i, fp, i]
+    lib.h618_i8_gemm.restype = i
+
     lib.h618_silu.argtypes = [vp, fp, i64]
     lib.h618_gelu.argtypes = [vp, fp, i64, i]
     lib.h618_relu.argtypes = [vp, fp, i64]
@@ -263,6 +270,23 @@ class H618:
     def panel_prec(self, b_prec):
         """H618_F32 or H618_F16: the element type a packed weight of `b_prec` is stored in."""
         return int(self.lib.h618_ctx_panel_prec(self.ctx, int(b_prec)))
+
+    def i8_size(self, N, K):
+        """Bytes of the int8 form of an [N, K] weight; 0 if the shape is not supported."""
+        return int(self.lib.h618_i8_size(int(N), int(K)))
+
+    def i8_pack(self, N, K, w, ldw, transpose_w, packed, scales):
+        with self.lock:
+            self._check(self.lib.h618_i8_pack(self.ctx, int(N), int(K), w, int(ldw),
+                                              1 if transpose_w else 0, packed, scales),
+                        "i8_pack")
+
+    def i8_gemm(self, M, N, K, a, lda, packed, scales, c, ldc, bias=0, relu=False):
+        with self.lock:
+            self._check(self.lib.h618_i8_gemm(self.ctx, int(M), int(N), int(K), a, int(lda),
+                                              packed, scales, c, int(ldc), bias,
+                                              1 if relu else 0),
+                        "i8_gemm")
 
     def wcache_layout(self):
         """(kc, nr) - the tile configuration a packed blob is only valid under."""

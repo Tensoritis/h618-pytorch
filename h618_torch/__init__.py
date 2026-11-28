@@ -21,6 +21,7 @@ __version__ = "0.1.0"
 
 from . import wcache
 from ._lib import (H618, PRECISIONS, available, build_info, default_ctx, error, library_path)
+from .int8 import Int8Linear, quantize_int8
 from .mode import (FastLinear, FastMode, checkpoint, convert, disable, enable, fast_mode)
 from .ops import (addmm, axpy, baddbmm, bias_add, bmm, calibrate, gelu, gemm, get_precision,
                   is_enabled, layernorm, linear, matmul, matmul2d, mm_raw, relu, release,
@@ -43,6 +44,8 @@ __all__ = [
     "calibrate", "threshold", "stats", "release", "wcache",
     # packed weights (compiled once, reused in-process and from disk)
     "prepack", "set_cache_dir",
+    # INT8 inference
+    "Int8Linear", "quantize_int8",
     # tools
     "compare", "profile",
 ]

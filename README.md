@@ -9,6 +9,11 @@ weights. The `h618_torch` package connects it to PyTorch through `ctypes`, and h
 to torch where torch measured faster. It is ported from my
 [a733-pytorch](https://github.com/kenedii/a733-pytorch) project.
 
+> **Experimental branch.** This adds `Int8Linear` and `quantize_int8()`. It works and passes
+> its tests on the board (762 C checks, 92,407 randomized checks, 27/27 Python tests), but it
+> was **slower than PyTorch's own dynamic INT8 on all 8 benchmark rows**, so it is not on
+> `main`. Its output error was lower. See `results/models-int8.txt`.
+
 ## Read this first: batch-of-1 and INT8
 
 If your model can tolerate about **1.5-4.3% relative output difference**, PyTorch's own dynamic INT8 was

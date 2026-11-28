@@ -1545,6 +1545,241 @@ int h618_gemm(h618_ctx *ctx, int M, int N, int K,
                     (float *)c, ldc, accumulate, (const float *)bias, relu, NULL);
 }
 
+/* ------------------------------------------------------------------ INT8 linear (inference) */
+/* C = A @ B with B quantized once to int8 (one scale per output column) and each row of A
+ * quantized when it arrives (one scale per row). Products and sums are exact integers; all of
+ * the error is in the two roundings. The Cortex-A53 has no SDOT, so the kernel uses plain
+ * Armv8.0: weights are stored as adjacent (k, k+1) pairs per column, SMULL/SMULL2 multiply
+ * them by the repeated activation pair, and SADALP adds each pair into its own column.
+ *
+ * Panels are 8 columns wide and K is padded to a multiple of 8:
+ *     packed[panel][(k/2)*16 + 2*j + (k&1)]
+ * The caller owns the packed bytes and the column scales, so there is no cache to manage.
+ * It is built for batches of one or a few rows, where reading B from DRAM is the limit; for
+ * large batches the float32 GEMM above is the faster tool. */
+#define I8_MAX_K 131072       /* K * 127 * 127 must fit in int32 */
+
+static inline int pad8(int n)
+{
+    return (n + 7) & ~7;
+}
+
+#if H618_NEON && defined(__aarch64__)
+#define H618_I8_NEON 1
+#else
+#define H618_I8_NEON 0
+#endif
+
+/* out[8] = a[0..K8) @ panel */
+static void i8_panel(int K8, const int8_t *a, const int8_t *w, int32_t *out)
+{
+#if H618_I8_NEON
+    int32x4_t l0 = vdupq_n_s32(0), h0 = l0, l1 = l0, h1 = l0, l2 = l0, h2 = l0, l3 = l0, h3 = l0;
+#define I8_STEP(i, L, H)                                                                   \
+    do {                                                                                   \
+        int8x16_t ap = vreinterpretq_s8_u16(                                               \
+            vld1q_dup_u16((const uint16_t *)(const void *)(a + k + 2 * (i))));             \
+        int8x16_t wv = vld1q_s8(w + 16 * (i));                                             \
+        L = vpadalq_s16(L, vmull_s8(vget_low_s8(wv), vget_low_s8(ap)));                    \
+        H = vpadalq_s16(H, vmull_high_s8(wv, ap));                                         \
+    } while (0)
+    for (int k = 0; k < K8; k += 8, w += 64) {
+        __builtin_prefetch(w + 384);
+        I8_STEP(0, l0, h0);
+        I8_STEP(1, l1, h1);
+        I8_STEP(2, l2, h2);
+        I8_STEP(3, l3, h3);
+    }
+#undef I8_STEP
+    vst1q_s32(out, vaddq_s32(vaddq_s32(l0, l1), vaddq_s32(l2, l3)));
+    vst1q_s32(out + 4, vaddq_s32(vaddq_s32(h0, h1), vaddq_s32(h2, h3)));
+#else
+    memset(out, 0, 8 * sizeof(*out));
+    for (int k = 0; k < K8; k++)
+        for (int j = 0; j < 8; j++) out[j] += a[k] * w[(k / 2) * 16 + 2 * j + (k & 1)];
+#endif
+}
+
+/* Quantize one row of A into q[pad8(K)] (the tail is zero); returns the scale. A row holding
+ * Inf or NaN gets a NaN scale, so its outputs are NaN instead of plausible numbers. */
+static float i8_quantize_row(const float *x, int8_t *q, int K)
+{
+    float top = 0.f;
+    int bad = 0, i = 0;
+#if H618_I8_NEON
+    float32x4_t mx = vdupq_n_f32(0.f);
+    uint32x4_t fin = vdupq_n_u32(0xffffffffu);
+    const float32x4_t inf = vdupq_n_f32(INFINITY);
+    for (; i + 4 <= K; i += 4) {
+        float32x4_t v = vabsq_f32(vld1q_f32(x + i));
+        fin = vandq_u32(fin, vcltq_f32(v, inf));         /* false for Inf and for NaN */
+        mx = vmaxq_f32(mx, v);
+    }
+    bad = vminvq_u32(fin) == 0;
+    top = vmaxvq_f32(mx);
+#endif
+    for (; i < K; i++) {
+        const float v = fabsf(x[i]);
+        if (!(v < INFINITY)) bad = 1;
+        else if (v > top) top = v;
+    }
+    if (bad || !(top > 1e-30f)) {                        /* nothing usable, or all zeros */
+        memset(q, 0, (size_t)pad8(K));
+        return bad ? NAN : 0.f;
+    }
+    const float inv = 127.f / top;
+    i = 0;
+#if H618_I8_NEON
+    for (; i + 8 <= K; i += 8) {
+        int32x4_t lo = vcvtnq_s32_f32(vmulq_n_f32(vld1q_f32(x + i), inv));
+        int32x4_t hi = vcvtnq_s32_f32(vmulq_n_f32(vld1q_f32(x + i + 4), inv));
+        vst1_s8(q + i, vqmovn_s16(vcombine_s16(vqmovn_s32(lo), vqmovn_s32(hi))));
+    }
+#endif
+    for (; i < K; i++) q[i] = (int8_t)lrintf(x[i] * inv);
+    for (; i < pad8(K); i++) q[i] = 0;
+    return top / 127.f;
+}
+
+typedef struct {
+    int M, N, K8, chunk, rchunk;
+    const float *a;
+    int lda;
+    int8_t *qa;
+    float *sa;
+    const int8_t *packed;
+    const float *scales;
+    float *c;
+    int ldc, K;
+    const float *bias;
+    int relu;
+} i8_task;
+
+static void i8_quantize_fn(void *arg, int t, int tid)
+{
+    i8_task *g = (i8_task *)arg;
+    (void)tid;
+    int end = (t + 1) * g->rchunk;
+    if (end > g->M) end = g->M;
+    for (int m = t * g->rchunk; m < end; m++)
+        g->sa[m] = i8_quantize_row(g->a + (size_t)m * g->lda, g->qa + (size_t)m * g->K8, g->K);
+}
+
+/* a task is a run of column panels over every row: each panel is reused while it is in L1 */
+static void i8_gemm_fn(void *arg, int t, int tid)
+{
+    i8_task *g = (i8_task *)arg;
+    (void)tid;
+    const int npanels = cdiv(g->N, NR);
+    int end = (t + 1) * g->chunk;
+    if (end > npanels) end = npanels;
+    for (int p = t * g->chunk; p < end; p++) {
+        const int8_t *w = g->packed + (size_t)p * (size_t)g->K8 * NR;
+        const int cols = g->N - p * NR < NR ? g->N - p * NR : NR;
+        for (int m = 0; m < g->M; m++) {
+            int32_t acc[NR];
+            float *row = g->c + (size_t)m * g->ldc + (size_t)p * NR;
+            i8_panel(g->K8, g->qa + (size_t)m * g->K8, w, acc);
+            for (int j = 0; j < cols; j++)
+                row[j] = (float)acc[j] * (g->scales[p * NR + j] * g->sa[m]);
+            epilogue(row, g->ldc, 1, cols, g->bias ? g->bias + p * NR : NULL, g->relu);
+        }
+    }
+}
+
+long long h618_i8_size(int N, int K)
+{
+    if (N <= 0 || K <= 0 || K > I8_MAX_K || N > INT32_MAX - NR) return 0;
+    return (long long)pad8(N) * (long long)pad8(K);
+}
+
+int h618_i8_pack(h618_ctx *ctx, int N, int K, const float *w, int ldw, int transpose_w,
+                 int8_t *packed, float *scales)
+{
+    if (!ctx) return H618_ERR_INVAL;
+    if (!w || !packed || !scales || !h618_i8_size(N, K) || ldw < (transpose_w ? K : N)) {
+        set_err(ctx, "i8_pack: bad arguments (K is limited to 131072)");
+        return H618_ERR_INVAL;
+    }
+    /* w is [K,N], or [N,K] with transpose_w (torch's Linear layout) */
+    const size_t step_k = transpose_w ? 1 : (size_t)ldw;
+    const size_t step_n = transpose_w ? (size_t)ldw : 1;
+    const int K8 = pad8(K);
+    memset(packed, 0, (size_t)h618_i8_size(N, K));
+    for (int j = 0; j < pad8(N); j++) scales[j] = 0.f;
+    for (int j = 0; j < N; j++) {
+        const float *col = w + (size_t)j * step_n;
+        float top = 0.f;
+        for (int k = 0; k < K; k++) {
+            const float v = fabsf(col[(size_t)k * step_k]);
+            if (!(v < INFINITY)) {
+                set_err(ctx, "i8_pack: the weight holds Inf or NaN");
+                return H618_ERR_INVAL;
+            }
+            if (v > top) top = v;
+        }
+        if (!(top > 1e-30f)) continue;
+        scales[j] = top / 127.f;
+        const float inv = 127.f / top;
+        int8_t *panel = packed + (size_t)(j / NR) * (size_t)K8 * NR;
+        for (int k = 0; k < K; k++)
+            panel[(size_t)(k / 2) * 16 + 2 * (j % NR) + (k & 1)] =
+                (int8_t)lrintf(col[(size_t)k * step_k] * inv);
+    }
+    return H618_OK;
+}
+
+int h618_i8_gemm(h618_ctx *ctx, int M, int N, int K, const float *a, int lda,
+                 const int8_t *packed, const float *scales, float *c, int ldc,
+                 const float *bias, int relu)
+{
+    int rc = check_args(ctx, M, N, K, a, lda, H618_F32, c, ldc, H618_F32);
+    if (rc != H618_OK || M == 0 || N == 0) return rc;
+    if (!packed || !scales || !h618_i8_size(N, K)) {
+        set_err(ctx, "i8_gemm: bad packed weight, or K above 131072");
+        return H618_ERR_INVAL;
+    }
+    double t0 = now_s();
+#if H618_PTHREAD
+    pool_after_fork(ctx);
+#endif
+    const int K8 = pad8(K);
+    const size_t qbytes = ((size_t)M * K8 + 15) & ~(size_t)15;
+    const size_t need = qbytes + (size_t)M * sizeof(float);
+    if (need > ctx->bufA_bytes) {
+        void *grown = realloc(ctx->bufA, need);
+        if (!grown) {
+            set_err(ctx, "out of memory for the quantized A");
+            return H618_ERR_NOMEM;
+        }
+        ctx->bufA = (float *)grown;
+        ctx->bufA_bytes = need;
+    }
+    i8_task g;
+    memset(&g, 0, sizeof(g));
+    g.M = M; g.N = N; g.K = K; g.K8 = K8;
+    g.a = a; g.lda = lda;
+    g.qa = (int8_t *)ctx->bufA;
+    g.sa = (float *)(void *)((char *)ctx->bufA + qbytes);
+    g.packed = packed; g.scales = scales;
+    g.c = c; g.ldc = ldc;
+    g.bias = bias; g.relu = relu;
+
+    const long long macs = (long long)M * N * K;
+    const int want = (ctx->threads > 1 && macs >= PAR_MIN_MACS) ? 4 * ctx->threads : 1;
+    g.rchunk = (long long)M * K >= 65536 ? cdiv(M, want) : M;
+    pool_run(ctx, i8_quantize_fn, &g, cdiv(M, g.rchunk));
+    const int npanels = cdiv(N, NR);
+    g.chunk = cdiv(npanels, want);
+    pool_run(ctx, i8_gemm_fn, &g, cdiv(npanels, g.chunk));
+
+    ctx->st.total_us = (now_s() - t0) * 1e6;
+    ctx->st.calls++;
+    ctx->st.macs += macs;
+    ctx->st.threads = ctx->threads;
+    return H618_OK;
+}
+
 /* ------------------------------------------------------------------ weight cache */
 int h618_wcache_pack(h618_ctx *ctx, uint64_t key, int N, int K,
                      const void *b, int ldb, int b_prec, int transpose_b)

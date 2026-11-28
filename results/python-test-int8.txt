@@ -1,0 +1,33 @@
+against float32
+  ok   Linear 256->256 input (1, 256)  (rel err 8.2e-03)
+  ok   Linear 300->301 input (5, 300)  (rel err 8.6e-03)
+  ok   Linear 1024->77 input (2, 3, 1024)  (rel err 8.3e-03)
+  ok   Linear 13->5 input (4, 13)  (rel err 2.7e-03)
+  ok   Linear 512->512 input (512,)  (rel err 7.7e-03)
+  ok   Linear 2048->1000 input (40, 2048)  (rel err 8.9e-03)
+  ok   a strided input is read correctly
+  ok   zeros give the bias
+  ok   rows are quantized independently
+  ok   a non-finite row gives NaN and only that row
+  ok   an empty batch works
+  ok   bfloat16 input keeps its dtype
+misuse
+  ok   wrong feature count is refused
+  ok   .half() on the module is refused
+  ok   autograd is refused
+  ok   a NaN weight is refused
+quantize_int8
+  ok   returns the same object
+  ok   large layers are replaced
+  ok   small layers stay
+  ok   skip is honoured
+  ok   a shared layer stays shared
+  ok   TransformerEncoderLayer is left alone
+  ok   the model still agrees  (rel err 9.0e-03)
+  ok   works inside fast_mode  (rel diff 4.3e-07)
+state_dict
+  ok   a saved quantized model loads and matches
+  ok   the packed weight is a quarter of float32  (131072 bytes vs 524288)
+  ok   a bare Linear is returned replaced
+
+27/27 checks passed
