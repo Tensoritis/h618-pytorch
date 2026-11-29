@@ -1,0 +1,105 @@
+tune_training() on the H618, then whole AdamW steps timed again (default against the choice plus
+fuse_optimizer()), taking turns. Script: probe/training_tuner.py. torch 2.15.0, 4 threads.
+
+-- run 1. mlp:64 and encoder:8 were stopped by the probe's memory guard: the tuner then kept two
+-- double-precision copies of all gradients, and for a moment two model copies. Fixed before run 2.
+== stopped by the guard: only 121 MB free
+TUNE mlp:64 failed with exit code -9
+--- cnn:64  (search took 18 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                             291.49    0.0e+00    0.0e+00  ok
+oneDNN off                            274.34    1.8e-07    3.2e-07  ok
+oneDNN on, channels_last              261.60    0.0e+00    2.5e-08  ok
+oneDNN off, channels_last             283.12    1.8e-07    3.2e-07  ok
+chosen: oneDNN on, channels_last (1.11x default PyTorch, forward + backward)
+TUNE cnn:64               whole AdamW step: default     316.0 ms -> tuned + fused     271.3 ms   1.16x  chose: oneDNN on, channels_last
+--- resnet:16  (search took 39 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                            1131.95    0.0e+00    0.0e+00  ok
+oneDNN off                           1043.84    3.5e-07    1.8e-04  ok
+oneDNN on, channels_last             1120.68    1.2e-07    1.1e-06  ok
+oneDNN off, channels_last            1099.54    3.5e-07    1.8e-04  ok
+chosen: oneDNN off (1.08x default PyTorch, forward + backward)
+TUNE resnet:16            whole AdamW step: default    1142.8 ms -> tuned + fused    1076.9 ms   1.06x  chose: oneDNN off
+--- unet:4  (search took 61 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                            2468.45    0.0e+00    0.0e+00  ok
+oneDNN off                           1600.09    0.0e+00    4.5e-07  ok
+oneDNN on, channels_last             1892.44    2.1e-07    9.5e-07  ok
+oneDNN off, channels_last            1449.79    0.0e+00    9.2e-07  ok
+chosen: oneDNN off, channels_last (1.70x default PyTorch, forward + backward)
+TUNE unet:4               whole AdamW step: default    2483.3 ms -> tuned + fused    1481.2 ms   1.68x  chose: oneDNN off, channels_last
+--- unet-transpose:4  (search took 49 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                            1881.57    0.0e+00    0.0e+00  ok
+oneDNN off                           1175.13    0.0e+00    6.3e-07  ok
+oneDNN on, channels_last             1485.44    2.5e-07    8.8e-07  ok
+oneDNN off, channels_last            1162.08    2.5e-07    9.4e-07  ok
+chosen: oneDNN off, channels_last (1.62x default PyTorch, forward + backward)
+TUNE unet-transpose:4     whole AdamW step: default    1967.3 ms -> tuned + fused    1220.5 ms   1.61x  chose: oneDNN off, channels_last
+--- mobilenet:8  (search took 46 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                            2320.42    0.0e+00    0.0e+00  ok
+oneDNN off                           2047.77    6.9e-08    1.0e-05  ok
+oneDNN on, channels_last                   -    1.4e-07    3.7e-03  rejected: differs (limit 0.002)
+oneDNN off, channels_last                  -    2.8e-07    6.2e-03  rejected: differs (limit 0.002)
+chosen: oneDNN off (1.13x default PyTorch, forward + backward)
+TUNE mobilenet:8          whole AdamW step: default    2566.9 ms -> tuned + fused    2065.1 ms   1.24x  chose: oneDNN off
+--- gru:32  (search took 66 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                            4507.34    0.0e+00    0.0e+00  ok
+oneDNN off                           3809.55    0.0e+00    3.1e-07  ok
+chosen: oneDNN off (1.18x default PyTorch, forward + backward)
+TUNE gru:32               whole AdamW step: default    4564.3 ms -> tuned + fused    3797.2 ms   1.20x  chose: oneDNN off
+--- gru-small:32  (search took 12 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                             455.28    0.0e+00    0.0e+00  ok
+oneDNN off                            398.78    9.5e-08    1.3e-07  ok
+chosen: oneDNN off (1.14x default PyTorch, forward + backward)
+TUNE gru-small:32         whole AdamW step: default     490.0 ms -> tuned + fused     408.5 ms   1.20x  chose: oneDNN off
+--- lstm-small:32  (search took 9 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                             159.23    0.0e+00    0.0e+00  ok
+oneDNN off                            236.72    0.0e+00    3.4e-07  ok
+chosen: oneDNN on (1.00x default PyTorch, forward + backward)
+TUNE lstm-small:32        whole AdamW step: default     162.9 ms -> tuned + fused     161.5 ms   1.01x  chose: oneDNN on
+== stopped by the guard: only 124 MB free
+TUNE encoder:8 failed with exit code -9
+--- dlrm:256  (search took 9 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                             150.83    0.0e+00    0.0e+00  ok
+oneDNN off                             79.90    1.8e-07    1.6e-07  ok
+chosen: oneDNN off (1.89x default PyTorch, forward + backward)
+TUNE dlrm:256             whole AdamW step: default     313.0 ms -> tuned + fused     140.6 ms   2.23x  chose: oneDNN off
+
+-- run 2, after that fix (and with dropout switched off for the comparison only). The encoder's search
+-- now finishes; the guard still stopped the separate whole-step timing for it.
+--- mlp:64  (search took 10 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                             280.33    0.0e+00    0.0e+00  ok
+oneDNN off                            207.32    0.0e+00    3.5e-04  ok
+chosen: oneDNN off (1.35x default PyTorch, forward + backward)
+TUNE mlp:64               whole AdamW step: default     526.5 ms -> tuned + fused     304.8 ms   1.73x  chose: oneDNN off
+--- encoder:8  (search took 85 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                            6214.62    0.0e+00    0.0e+00  ok
+oneDNN off                           4202.89    0.0e+00    4.5e-07  ok
+chosen: oneDNN off (1.48x default PyTorch, forward + backward)
+== stopped by the guard: only 124 MB free
+TUNE encoder:8 failed with exit code -9
+--- cnn:64  (search took 18 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                             298.77    0.0e+00    0.0e+00  ok
+oneDNN off                            264.56    1.8e-07    3.2e-07  ok
+oneDNN on, channels_last              263.46    0.0e+00    2.5e-08  ok
+oneDNN off, channels_last             286.51    1.8e-07    3.2e-07  ok
+chosen: oneDNN on, channels_last (1.13x default PyTorch, forward + backward)
+TUNE cnn:64               whole AdamW step: default     309.8 ms -> tuned + fused     273.8 ms   1.13x  chose: oneDNN on, channels_last
+--- mobilenet:8  (search took 46 s)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                            2324.00    0.0e+00    0.0e+00  ok
+oneDNN off                           2028.59    6.9e-08    1.0e-05  ok
+oneDNN on, channels_last                   -    1.4e-07    3.7e-03  rejected: differs (limit 0.002)
+oneDNN off, channels_last                  -    2.8e-07    6.2e-03  rejected: differs (limit 0.002)
+chosen: oneDNN off (1.15x default PyTorch, forward + backward)
+TUNE mobilenet:8          whole AdamW step: default    2424.7 ms -> tuned + fused    2046.2 ms   1.18x  chose: oneDNN off

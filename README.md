@@ -9,8 +9,10 @@ to torch where torch measured faster. It is ported from my
 [a733-pytorch](https://github.com/kenedii/a733-pytorch) project.
 
 Quick links: [`optimize()`](#start-here-optimize) (inference),
-[training](#training-fuse_optimizer), [loading](#loading-models-load_model),
-[common workflows](#common-workflows) (data loading, many inputs, autocast pitfalls).
+[training](#training-any-model-tune_training), [optimizer](#training-fuse_optimizer),
+[loading](#loading-models-load_model),
+[common workflows](#common-workflows) (data loading, many inputs, autocast pitfalls),
+[tips by model type](#by-model-type).
 
 ## Start here: `optimize()`
 
@@ -216,6 +218,60 @@ On top of oneDNN off, fusing added from nothing to 1.55x. It matters when the mo
 parameters compared with the work per step, as with small batches or large embedding tables,
 and most with Adam and AdamW. Each configuration was measured in one run.
 
+## Training any model: `tune_training()`
+
+```python
+from h618_torch import tune_training, fuse_optimizer
+
+def loss_fn(model, batch):
+    x, y = batch
+    return torch.nn.functional.cross_entropy(model(x), y)
+
+tuned = tune_training(model, loss_fn, next(iter(loader)))   # a real batch
+print(tuned.report())
+
+model = tuned.prepare(model)                                # memory format, in place
+opt = fuse_optimizer(torch.optim.AdamW(model.parameters(), lr=3e-4))
+with tuned.settings():                                      # oneDNN switch, restored after
+    for batch in loader:
+        batch = tuned.batch(batch)
+        opt.zero_grad()
+        loss_fn(model, batch).backward()
+        opt.step()
+```
+
+**No one setting is best for training on this chip.** `tune_training()` runs forward and
+backward on a copy of your model with oneDNN on and off and, for 2-D convolution models, in
+channels_last layout. It keeps only options whose loss and gradients match default PyTorch,
+and keeps the default unless another is at least 1.08x faster. Whole AdamW steps, default
+against the tuned settings **plus** `fuse_optimizer()` (`results/training-tuner.txt`):
+
+| Model, batch | Default | Tuned + fused | Speedup | What it chose |
+|---|---:|---:|---:|---|
+| DLRM-like, 256 | 313 ms | 141 ms | **2.23x** | oneDNN off |
+| MLP, 64 | 527 ms | 305 ms | **1.73x** | oneDNN off |
+| U-Net 64px, 4 | 2483 ms | 1481 ms | **1.68x** | oneDNN off, channels_last |
+| U-Net 64px with ConvTranspose, 4 | 1967 ms | 1221 ms | **1.61x** | oneDNN off, channels_last |
+| GRU 2 x 512, 32 | 4564 ms | 3797 ms | **1.20x** | oneDNN off |
+| GRU 1 x 128, 32 | 490 ms | 409 ms | **1.20x** | oneDNN off |
+| MobileNet-like 96px, 8 | 2425 ms | 2046 ms | **1.18x** | oneDNN off |
+| CNN 2 conv + 2 fc, 64 | 310 ms | 274 ms | **1.13x** | oneDNN on, channels_last |
+| ResNet-10, 16 | 1143 ms | 1077 ms | 1.06x | oneDNN off |
+| LSTM 1 x 64 (time series), 32 | 163 ms | 162 ms | 1.01x | **kept the default** |
+
+The last row is why it measures: oneDNN off made that small LSTM's forward and backward about
+1.5x **slower**. For the 6-layer encoder (batch 8), forward plus backward went from 6215 to
+4203 ms (1.48x); we have no whole-step timing for it from this run.
+
+- Your model, its BatchNorm statistics and PyTorch's random numbers are left as they were.
+- The comparison switches dropout modules off. In channels_last, dropout drops different
+  (equally random) elements, so such a run does not repeat a contiguous run exactly.
+- For MobileNet-like, channels_last gradients differed from default by 4e-3 to 6e-3, over the
+  2e-3 limit, so it was not offered. We did not find out which result is more accurate.
+- The search needs memory for an extra copy of the model, its gradients, a second copy of the
+  gradients and a training step. On a 1 GB board that limits how large a model you can tune.
+  It took 9 to 85 s on these models.
+
 ## Loading models: `load_model()`
 
 ```python
@@ -357,6 +413,71 @@ The Cortex-A53 has no fp16 or bf16 arithmetic. PyTorch still accepts `autocast`:
 These are with oneDNN on. With it off, float32 took 50 and 49 ms, bf16 was just as slow, and
 fp16 ran the CNN in 531 ms. Code copied from a GPU or newer-CPU recipe often has this line.
 
+### By model type
+
+More patterns, measured in `results/patterns.txt`. None of these needs this library, except
+where named.
+
+**Language models**
+
+- **Generating text: score only the last position.** `lm_head(h[:, -1:])` instead of
+  `lm_head(h)[:, -1]` gave identical output. With 576 width, a 32,000-word vocabulary and
+  oneDNN off, the head alone went from 242 to 14.7 ms for 128 positions (**16x**) and from 862
+  to 14.7 ms for 512 (**59x**). With oneDNN on the gains were 5x and 29x. Many generation
+  loops already do this, so check yours.
+- **Training with many `-100` labels:** `labelled_cross_entropy(head, hidden, labels)` scores
+  only labelled positions. Loss plus backward was **2.8x** faster with 25% labelled, 1.3x with
+  75%, and unchanged at 100%. Loss and gradients matched.
+- **`nn.MultiheadAttention`:** pass `need_weights=False` if you don't use the weights.
+  Attention-only backward was up to 2.5x faster (small inputs, batch 32, oneDNN on), but often
+  1.0x to 1.4x. Inference gained at most 1.1x. Outputs were identical; we did not compare
+  the gradients.
+- **`gelu(approximate="tanh")` is slower here** than exact GELU, by 1.4x to 1.8x.
+
+**Recommendation models and large embedding tables**
+
+`nn.Embedding(..., sparse=True)` updates only the rows a batch used. Whole training step,
+256 x 8 lookups, oneDNN off:
+
+| Table | SGD dense | SGD sparse | Adam dense | `SparseAdam` |
+|---|---:|---:|---:|---:|
+| 100,000 x 32 | 26.7 ms | 6.4 ms (**4.2x**) | 105 ms | 15.1 ms (**7.0x**) |
+| 200,000 x 16 | 26.5 ms | 5.6 ms (**4.7x**) | 100 ms | 12.0 ms (**8.3x**) |
+
+With plain SGD (no momentum or weight decay) the weights after 16 steps differed by at most
+5e-7. **`SparseAdam` is not the same algorithm as Adam:** it updates statistics only for the
+rows used, so check your model's quality. It only takes the sparse parameters; give the dense
+ones to a normal optimizer.
+
+**Recurrent networks:** for inference, use `optimize()`, which tries oneDNN off. That was 3.9x
+faster for a GRU 2 x 512, 3.0x for a small GRU and 2.0x for a tanh RNN, but **1.8x slower** for
+a small LSTM (1 x 64).
+
+**U-Nets** (segmentation, diffusion): for training see `tune_training()` above. For inference,
+channels_last with oneDNN on was best, about 1.2x.
+
+**MobileNet-like networks:** do **not** turn oneDNN off for inference. It was 3.2x to 5.8x
+slower.
+
+**LoRA inference:** merge the adapters into the base weights. With oneDNN off that was 1.2x to
+1.4x faster on stacks of 8 layers (output difference up to 7e-7).
+
+**Ensembles of small MLPs** (uncertainty, RL critics): stack the weights and run one
+`baddbmm` per layer. For 32 networks of width 64 at batch 1 this took 1.1 ms, against 9.6 ms
+for a loop with oneDNN off (8.7x), 2.8 ms for `torch.vmap`, and 41 ms for a loop with default
+settings. At batch 64 the gain over the loop was 1.9x. Turn oneDNN off for this.
+
+```python
+h = x.expand(n_models, -1, -1)                       # x: (batch, features)
+for i, (weight, bias) in enumerate(stacked_layers):  # (n, out, in), (n, out)
+    h = torch.baddbmm(bias[:, None], h, weight.transpose(1, 2))
+    if i < len(stacked_layers) - 1:
+        h = torch.relu(h)
+```
+
+**Graph networks:** no clear winner between `index_add` message passing and sparse COO or CSR
+matrix products. CSR was the slowest in the backward pass.
+
 ### Smaller findings
 
 - **EMA of weights:** `ema.lerp_(p, 1 - decay)` took 55 ms against 91 ms for
@@ -451,10 +572,11 @@ it. It needs `kc <= 1024` (the default is 256).
 ## Status
 
 Measured on a real H618 board. C tests: 602 checks and 92,407 randomized checks, 0 failures
-(the C library did not change since). Python tests: `fast_loader()` and `ParallelModel` 63/63
-(three runs), `optimize()` 44/44, `fuse_optimizer()` 43/43, `load_model()` 45/45; and with
-`wf16` off and on, `inference_mode` 15/15, gradients 26/26, cached inference 46/46, weight cache
-32/32, cross-process 7/7 (`results/final-tests-workflows.txt`). The model tables further down come from the build before `wf16`, the shorter
+(the C library did not change since). Python tests: `tune_training()` and
+`labelled_cross_entropy()` 49/49 (three runs), `fast_loader()` and `ParallelModel` 63/63,
+`optimize()` 44/44, `fuse_optimizer()` 43/43, `load_model()` 45/45; and with `wf16` off
+and on, `inference_mode` 15/15, gradients 26/26, cached inference 46/46, weight cache 32/32,
+cross-process 7/7 (`results/final-tests-training-tuner.txt`). The model tables further down come from the build before `wf16`, the shorter
 Python path and the fixes, and compare with PyTorch's default.
 
 ## Python call overhead
@@ -491,8 +613,9 @@ session in the table above). `H618_FASTPATH=0` turns the short path off. Logs:
 
 ## Training
 
-**Start with oneDNN off.** One SGD step, default PyTorch against
-`torch.backends.mkldnn.enabled = False`:
+**Use [`tune_training()`](#training-any-model-tune_training) to choose settings.** oneDNN off
+helped most models, but made a small LSTM slower. These earlier measurements are one SGD step,
+default PyTorch against `torch.backends.mkldnn.enabled = False`:
 
 | Model, batch | Default | oneDNN off | Speedup |
 |---|---:|---:|---:|
@@ -506,7 +629,8 @@ with oneDNN and 4.1e-7 without it. The other three models checked were all aroun
 better, and each was closer with oneDNN off (`results/grad-accuracy.txt`; the ResNet and LoRA
 checks used batch 4, the CNN batch 16). Check depthwise convolution models before using it. In
 this sweep, the best the kernels added on top was nothing: oneDNN off alone was as fast or faster
-on all four (`results/sweep-combos.txt`). `optimize()` is for inference only.
+on all four (`results/sweep-combos.txt`). `optimize()` is for inference; `tune_training()` is its
+counterpart for training.
 
 The rest of this section is the earlier work on the kernels, compared with the default.
 
@@ -647,6 +771,7 @@ path, which is for development only.
 ## Use
 
 Most people only need [`optimize()`](#start-here-optimize) for inference,
+[`tune_training()`](#training-any-model-tune_training) with
 [`fuse_optimizer()`](#training-fuse_optimizer) for training,
 [`load_model()`](#loading-models-load_model) for loading, and
 [`fast_loader()` and `ParallelModel`](#common-workflows) for data and many inputs.
@@ -698,7 +823,7 @@ The board's passive thermal trips start at 60 °C, so let it cool between runs.
 | Path | Contents |
 |---|---|
 | `csrc/` | kernel library; `gen_kernel_a53.py` generates the assembly kernel |
-| `h618_torch/` | the PyTorch package (`auto.py` is `optimize()`, `optim.py` is `fuse_optimizer()`, `loading.py` is `load_model()`, `data.py` is `fast_loader()`, `parallel.py` is `ParallelModel`) |
+| `h618_torch/` | the PyTorch package (`auto.py` is `optimize()`, `optim.py` is `fuse_optimizer()`, `loading.py` is `load_model()`, `data.py` is `fast_loader()`, `parallel.py` is `ParallelModel`, `training.py` is `tune_training()`, `losses.py` is `labelled_cross_entropy()`) |
 | `tools/` | C correctness tests and randomized stress test |
 | `bench/`, `tests/` | benchmarks and Python tests |
 | `probe/` | the chip microprobe, the feasibility probes, and the delay and training measurements |

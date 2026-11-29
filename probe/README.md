@@ -76,3 +76,11 @@ Use `train` in place of `infer` for training steps.
 |---|---|---|
 | `workflow_probe.py` | Where do data loading, many separate inputs, changing shapes, autocast, EMA and preprocessing lose time? | `python probe/workflow_probe.py loader .`, or `extras`, `shapes`, `preprocess`, or `stream . mlp cnn` |
 | `workflow_speed.py` | `fast_loader()` in training loops, and `ParallelModel` | `python probe/workflow_speed.py loader .`, or `parallel . mlp cnn` |
+
+## Model types and training (run from the repository root)
+
+| File | Question | Run |
+|---|---|---|
+| `patterns_probe.py` | Where do U-Nets, recurrent and graph networks, large embeddings, language-model heads, attention flags, ensembles, LoRA and single operations lose time? Each part is stopped if the board gets short of memory | `python probe/patterns_probe.py . unet rnn lmhead` (parts are listed at the top of the file) |
+| `training_tuner.py` | What `tune_training()` picks, with whole steps timed again; sparse embeddings | `python probe/training_tuner.py . unet:4 gru:32`, or `. embed` |
+

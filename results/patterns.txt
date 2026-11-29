@@ -1,0 +1,293 @@
+Model types and model-code patterns on the H618. torch 2.15.0 CPU, 4 threads, random data and weights.
+Script: probe/patterns_probe.py. 'diff' lines are relative differences from the first form.
+
+-- first run: ops, attention, language-model head. It ended when the SSH session dropped later in the run;
+-- these lines are what had been saved on the board.
+== ops
+OPS        add (for scale)  [oneDNN on]                                         2.53 ms
+OPS        add (for scale)  [oneDNN off]                                        2.66 ms
+OPS        relu  [oneDNN on]                                                    2.22 ms
+OPS        relu  [oneDNN off]                                                   2.25 ms
+OPS        gelu  [oneDNN on]                                                    5.82 ms
+OPS        gelu  [oneDNN off]                                                   7.74 ms
+OPS        gelu approximate=tanh  [oneDNN on]                                   8.34 ms
+OPS        gelu approximate=tanh  [oneDNN off]                                 13.70 ms
+OPS        silu  [oneDNN on]                                                    6.38 ms
+OPS        silu  [oneDNN off]                                                   6.33 ms
+OPS        mish  [oneDNN on]                                                   24.14 ms
+OPS        mish  [oneDNN off]                                                  24.26 ms
+OPS        tanh  [oneDNN on]                                                   12.07 ms
+OPS        tanh  [oneDNN off]                                                  11.47 ms
+OPS        sigmoid  [oneDNN on]                                                 6.13 ms
+OPS        sigmoid  [oneDNN off]                                                6.18 ms
+OPS        exp  [oneDNN on]                                                     5.47 ms
+OPS        exp  [oneDNN off]                                                    5.46 ms
+OPS        hardswish  [oneDNN on]                                               2.58 ms
+OPS        hardswish  [oneDNN off]                                              2.48 ms
+OPS        elu  [oneDNN on]                                                    10.28 ms
+OPS        elu  [oneDNN off]                                                   10.26 ms
+OPS        softmax last dim  [oneDNN on]                                        7.81 ms
+OPS        softmax last dim  [oneDNN off]                                       7.88 ms
+OPS        log_softmax last dim  [oneDNN on]                                    7.79 ms
+OPS        log_softmax last dim  [oneDNN off]                                   7.80 ms
+OPS        layer_norm  [oneDNN on]                                              3.79 ms
+OPS        layer_norm  [oneDNN off]                                             3.79 ms
+OPS        rms_norm built-in  [oneDNN on]                                       8.62 ms
+OPS        rms_norm built-in  [oneDNN off]                                      8.53 ms
+OPS        rms_norm as written in most LLM code  [oneDNN on]                    8.80 ms
+OPS        rms_norm as written in most LLM code  [oneDNN off]                   8.77 ms
+OPS        group_norm 8 groups, NCHW  [oneDNN on]                               2.98 ms
+OPS        group_norm 8 groups, NCHW  [oneDNN off]                              2.99 ms
+OPS        batch_norm eval, NCHW  [oneDNN on]                                   2.66 ms
+OPS        batch_norm eval, NCHW  [oneDNN off]                                  2.69 ms
+OPS        interpolate nearest x2  [oneDNN on]                                  6.81 ms
+OPS        interpolate nearest x2  [oneDNN off]                                 6.77 ms
+OPS        interpolate bilinear x2  [oneDNN on]                                28.81 ms
+OPS        interpolate bilinear x2  [oneDNN off]                               28.82 ms
+OPS        max_pool2d 2  [oneDNN on]                                            7.63 ms
+OPS        max_pool2d 2  [oneDNN off]                                           7.59 ms
+OPS        adaptive_avg_pool2d 1  [oneDNN on]                                   1.27 ms
+OPS        adaptive_avg_pool2d 1  [oneDNN off]                                  1.27 ms
+OPS gelu tanh approximation: max abs difference 0.0004735169932246208
+== mha
+MHA        MultiheadAttention d256 L128 b1 infer need_weights=True  [oneDNN on]      14.58 ms
+MHA        MultiheadAttention d256 L128 b1 infer need_weights=True  [oneDNN off]       9.63 ms
+MHA        MultiheadAttention d256 L128 b1 infer need_weights=False  [oneDNN on]      13.61 ms
+MHA        MultiheadAttention d256 L128 b1 infer need_weights=False  [oneDNN off]       8.64 ms
+MHA diff 0.0e+00
+MHA        MultiheadAttention d256 L128 b1 backward need_weights=True  [oneDNN on]      46.43 ms
+MHA        MultiheadAttention d256 L128 b1 backward need_weights=True  [oneDNN off]      35.84 ms
+MHA        MultiheadAttention d256 L128 b1 backward need_weights=False  [oneDNN on]      32.33 ms
+MHA        MultiheadAttention d256 L128 b1 backward need_weights=False  [oneDNN off]      28.82 ms
+MHA        MultiheadAttention d256 L128 b8 infer need_weights=True  [oneDNN on]     115.71 ms
+MHA        MultiheadAttention d256 L128 b8 infer need_weights=True  [oneDNN off]      66.81 ms
+MHA        MultiheadAttention d256 L128 b8 infer need_weights=False  [oneDNN on]     112.64 ms
+MHA        MultiheadAttention d256 L128 b8 infer need_weights=False  [oneDNN off]      63.49 ms
+MHA diff 0.0e+00
+MHA        MultiheadAttention d256 L128 b8 backward need_weights=True  [oneDNN on]     337.47 ms
+MHA        MultiheadAttention d256 L128 b8 backward need_weights=True  [oneDNN off]     237.46 ms
+MHA        MultiheadAttention d256 L128 b8 backward need_weights=False  [oneDNN on]     239.81 ms
+MHA        MultiheadAttention d256 L128 b8 backward need_weights=False  [oneDNN off]     206.78 ms
+MHA        MultiheadAttention d384 L512 b1 infer need_weights=True  [oneDNN on]     118.37 ms
+MHA        MultiheadAttention d384 L512 b1 infer need_weights=True  [oneDNN off]      76.75 ms
+MHA        MultiheadAttention d384 L512 b1 infer need_weights=False  [oneDNN on]     111.77 ms
+MHA        MultiheadAttention d384 L512 b1 infer need_weights=False  [oneDNN off]      77.93 ms
+MHA diff 0.0e+00
+MHA        MultiheadAttention d384 L512 b1 backward need_weights=True  [oneDNN on]     324.95 ms
+MHA        MultiheadAttention d384 L512 b1 backward need_weights=True  [oneDNN off]     270.99 ms
+MHA        MultiheadAttention d384 L512 b1 backward need_weights=False  [oneDNN on]     304.90 ms
+MHA        MultiheadAttention d384 L512 b1 backward need_weights=False  [oneDNN off]     271.33 ms
+MHA        MultiheadAttention d128 L32 b32 infer need_weights=True  [oneDNN on]      57.09 ms
+MHA        MultiheadAttention d128 L32 b32 infer need_weights=True  [oneDNN off]      18.63 ms
+MHA        MultiheadAttention d128 L32 b32 infer need_weights=False  [oneDNN on]      58.77 ms
+MHA        MultiheadAttention d128 L32 b32 infer need_weights=False  [oneDNN off]      17.47 ms
+MHA diff 0.0e+00
+MHA        MultiheadAttention d128 L32 b32 backward need_weights=True  [oneDNN on]     164.87 ms
+MHA        MultiheadAttention d128 L32 b32 backward need_weights=True  [oneDNN off]      74.47 ms
+MHA        MultiheadAttention d128 L32 b32 backward need_weights=False  [oneDNN on]      65.95 ms
+MHA        MultiheadAttention d128 L32 b32 backward need_weights=False  [oneDNN off]      61.57 ms
+== lmhead
+LMHEAD     lm_head d576 vocab32000 L128 b1 all positions, then take last  [oneDNN on]     347.51 ms
+LMHEAD     lm_head d576 vocab32000 L128 b1 all positions, then take last  [oneDNN off]     242.09 ms
+LMHEAD     lm_head d576 vocab32000 L128 b1 last position only  [oneDNN on]      66.97 ms
+LMHEAD     lm_head d576 vocab32000 L128 b1 last position only  [oneDNN off]      14.69 ms
+LMHEAD diff 0.0e+00
+LMHEAD     lm_head d576 vocab32000 L512 b1 all positions, then take last  [oneDNN on]    2234.24 ms
+LMHEAD     lm_head d576 vocab32000 L512 b1 all positions, then take last  [oneDNN off]     862.37 ms
+LMHEAD     lm_head d576 vocab32000 L512 b1 last position only  [oneDNN on]      75.79 ms
+LMHEAD     lm_head d576 vocab32000 L512 b1 last position only  [oneDNN off]      14.67 ms
+LMHEAD diff 0.0e+00
+
+-- second run: the other parts. The memory guard stopped the 'lora' part at its 2048 r64 case.
+== unet  (662 MB free)
+UNET       U-Net 64px upsample+conv contiguous infer b1  [oneDNN on]          130.37 ms
+UNET       U-Net 64px upsample+conv contiguous infer b1  [oneDNN off]         153.59 ms
+UNET diff contiguous oneDNN True: 0.0e+00
+UNET diff contiguous oneDNN False: 1.3e-06
+UNET       U-Net 64px upsample+conv contiguous train step b4  [oneDNN on]    2470.29 ms
+UNET       U-Net 64px upsample+conv contiguous train step b4  [oneDNN off]    1692.77 ms
+UNET       U-Net 64px upsample+conv channels_last infer b1  [oneDNN on]       105.66 ms
+UNET       U-Net 64px upsample+conv channels_last infer b1  [oneDNN off]      139.28 ms
+UNET diff channels_last oneDNN True: 1.2e-06
+UNET diff channels_last oneDNN False: 1.3e-06
+UNET       U-Net 64px upsample+conv channels_last train step b4  [oneDNN on]    1859.62 ms
+UNET       U-Net 64px upsample+conv channels_last train step b4  [oneDNN off]    1480.80 ms
+UNET       U-Net 64px ConvTranspose contiguous infer b1  [oneDNN on]          115.32 ms
+UNET       U-Net 64px ConvTranspose contiguous infer b1  [oneDNN off]         123.47 ms
+UNET diff contiguous oneDNN True: 0.0e+00
+UNET diff contiguous oneDNN False: 1.2e-06
+UNET       U-Net 64px ConvTranspose contiguous train step b4  [oneDNN on]    1943.14 ms
+UNET       U-Net 64px ConvTranspose contiguous train step b4  [oneDNN off]    1240.22 ms
+UNET       U-Net 64px ConvTranspose channels_last infer b1  [oneDNN on]        96.92 ms
+UNET       U-Net 64px ConvTranspose channels_last infer b1  [oneDNN off]      117.94 ms
+UNET diff channels_last oneDNN True: 1.0e-06
+UNET diff channels_last oneDNN False: 1.2e-06
+UNET       U-Net 64px ConvTranspose channels_last train step b4  [oneDNN on]    1483.10 ms
+UNET       U-Net 64px ConvTranspose channels_last train step b4  [oneDNN off]    1260.35 ms
+== mobiletrain  (648 MB free)
+MOBILE     MobileNet-like 96px contiguous infer b1  [oneDNN on]                81.70 ms
+MOBILE     MobileNet-like 96px contiguous infer b1  [oneDNN off]              261.66 ms
+MOBILE diff contiguous oneDNN True: 0.0e+00
+MOBILE diff contiguous oneDNN False: 4.2e-11
+MOBILE     MobileNet-like 96px contiguous train step b8  [oneDNN on]         2389.25 ms
+MOBILE     MobileNet-like 96px contiguous train step b8  [oneDNN off]        2038.66 ms
+MOBILE     MobileNet-like 96px channels_last infer b1  [oneDNN on]             71.73 ms
+MOBILE     MobileNet-like 96px channels_last infer b1  [oneDNN off]           414.39 ms
+MOBILE diff channels_last oneDNN True: 0.0e+00
+MOBILE diff channels_last oneDNN False: 4.2e-11
+MOBILE     MobileNet-like 96px channels_last train step b8  [oneDNN on]      2841.00 ms
+MOBILE     MobileNet-like 96px channels_last train step b8  [oneDNN off]     4573.09 ms
+== rnn  (583 MB free)
+RNN        GRU 2x512 b1 infer  [oneDNN on]                                    637.74 ms
+RNN        GRU 2x512 b1 infer  [oneDNN off]                                   163.23 ms
+RNN diff oneDNN off 4.0e-07
+RNN        GRU 2x512 b32 train step  [oneDNN on]                             4499.63 ms
+RNN        GRU 2x512 b32 train step  [oneDNN off]                            3779.61 ms
+RNN        GRU 1x128 (keyword spotting) b1 infer  [oneDNN on]                  62.50 ms
+RNN        GRU 1x128 (keyword spotting) b1 infer  [oneDNN off]                 20.64 ms
+RNN diff oneDNN off 1.4e-07
+RNN        GRU 1x128 (keyword spotting) b32 train step  [oneDNN on]           505.45 ms
+RNN        GRU 1x128 (keyword spotting) b32 train step  [oneDNN off]          424.64 ms
+RNN        GRU 2x256 bidirectional b4 infer  [oneDNN on]                     1168.20 ms
+RNN        GRU 2x256 bidirectional b4 infer  [oneDNN off]                     717.96 ms
+RNN diff oneDNN off 3.6e-07
+RNN        GRU 2x256 bidirectional b32 train step  [oneDNN on]               7097.51 ms
+RNN        GRU 2x256 bidirectional b32 train step  [oneDNN off]              6126.60 ms
+RNN        RNN tanh 2x256 b4 infer  [oneDNN on]                               181.86 ms
+RNN        RNN tanh 2x256 b4 infer  [oneDNN off]                               91.11 ms
+RNN diff oneDNN off 4.4e-07
+RNN        RNN tanh 2x256 b32 train step  [oneDNN on]                        1008.03 ms
+RNN        RNN tanh 2x256 b32 train step  [oneDNN off]                        797.38 ms
+RNN        LSTM 1x64 (time series) b1 infer  [oneDNN on]                        7.74 ms
+RNN        LSTM 1x64 (time series) b1 infer  [oneDNN off]                      13.70 ms
+RNN diff oneDNN off 1.8e-07
+RNN        LSTM 1x64 (time series) b32 train step  [oneDNN on]                161.32 ms
+RNN        LSTM 1x64 (time series) b32 train step  [oneDNN off]               247.59 ms
+== graph  (655 MB free)
+GRAPH      20000 nodes 200000 edges d64 index_select + index_add forward  [oneDNN on]     158.80 ms
+GRAPH      20000 nodes 200000 edges d64 index_select + index_add forward  [oneDNN off]     154.72 ms
+GRAPH diff index_select + index_add: 8.8e-08
+GRAPH      20000 nodes 200000 edges d64 sparse COO mm forward  [oneDNN on]     173.86 ms
+GRAPH      20000 nodes 200000 edges d64 sparse COO mm forward  [oneDNN off]     173.45 ms
+GRAPH diff sparse COO mm: 0.0e+00
+GRAPH      20000 nodes 200000 edges d64 sparse CSR mm forward  [oneDNN on]     173.94 ms
+GRAPH      20000 nodes 200000 edges d64 sparse CSR mm forward  [oneDNN off]     174.43 ms
+GRAPH diff sparse CSR mm: 0.0e+00
+GRAPH      20000 nodes 200000 edges d64 index_select + index_add forward+backward  [oneDNN on]     362.67 ms
+GRAPH      20000 nodes 200000 edges d64 index_select + index_add forward+backward  [oneDNN off]     358.66 ms
+GRAPH grad diff index_select + index_add: 0.0e+00
+GRAPH      20000 nodes 200000 edges d64 sparse COO mm forward+backward  [oneDNN on]     425.32 ms
+GRAPH      20000 nodes 200000 edges d64 sparse COO mm forward+backward  [oneDNN off]     425.80 ms
+GRAPH grad diff sparse COO mm: 8.4e-08
+GRAPH      20000 nodes 200000 edges d64 sparse CSR mm forward+backward  [oneDNN on]     530.78 ms
+GRAPH      20000 nodes 200000 edges d64 sparse CSR mm forward+backward  [oneDNN off]     525.83 ms
+GRAPH grad diff sparse CSR mm: 8.4e-08
+GRAPH      5000 nodes 100000 edges d128 index_select + index_add forward  [oneDNN on]     116.43 ms
+GRAPH      5000 nodes 100000 edges d128 index_select + index_add forward  [oneDNN off]     140.23 ms
+GRAPH diff index_select + index_add: 1.2e-07
+GRAPH      5000 nodes 100000 edges d128 sparse COO mm forward  [oneDNN on]      96.19 ms
+GRAPH      5000 nodes 100000 edges d128 sparse COO mm forward  [oneDNN off]      96.16 ms
+GRAPH diff sparse COO mm: 0.0e+00
+GRAPH      5000 nodes 100000 edges d128 sparse CSR mm forward  [oneDNN on]      96.49 ms
+GRAPH      5000 nodes 100000 edges d128 sparse CSR mm forward  [oneDNN off]      96.27 ms
+GRAPH diff sparse CSR mm: 0.0e+00
+GRAPH      5000 nodes 100000 edges d128 index_select + index_add forward+backward  [oneDNN on]     251.72 ms
+GRAPH      5000 nodes 100000 edges d128 index_select + index_add forward+backward  [oneDNN off]     251.74 ms
+GRAPH grad diff index_select + index_add: 0.0e+00
+GRAPH      5000 nodes 100000 edges d128 sparse COO mm forward+backward  [oneDNN on]     246.35 ms
+GRAPH      5000 nodes 100000 edges d128 sparse COO mm forward+backward  [oneDNN off]     246.07 ms
+GRAPH grad diff sparse COO mm: 1.0e-07
+GRAPH      5000 nodes 100000 edges d128 sparse CSR mm forward+backward  [oneDNN on]     280.94 ms
+GRAPH      5000 nodes 100000 edges d128 sparse CSR mm forward+backward  [oneDNN off]     280.25 ms
+GRAPH grad diff sparse CSR mm: 1.0e-07
+== ensemble  (624 MB free)
+ENSEMBLE   8 MLPs w64 b1 one after another  [oneDNN on]                        10.19 ms
+ENSEMBLE   8 MLPs w64 b1 one after another  [oneDNN off]                        2.27 ms
+ENSEMBLE diff one after another: 0.0e+00
+ENSEMBLE   8 MLPs w64 b1 torch.vmap  [oneDNN on]                                7.72 ms
+ENSEMBLE   8 MLPs w64 b1 torch.vmap  [oneDNN off]                               1.95 ms
+ENSEMBLE diff torch.vmap: 2.1e-07
+ENSEMBLE   8 MLPs w64 b1 stacked weights + baddbmm  [oneDNN on]                 5.45 ms
+ENSEMBLE   8 MLPs w64 b1 stacked weights + baddbmm  [oneDNN off]                0.45 ms
+ENSEMBLE diff stacked weights + baddbmm: 1.5e-07
+ENSEMBLE   32 MLPs w64 b1 one after another  [oneDNN on]                       41.16 ms
+ENSEMBLE   32 MLPs w64 b1 one after another  [oneDNN off]                       9.56 ms
+ENSEMBLE diff one after another: 0.0e+00
+ENSEMBLE   32 MLPs w64 b1 torch.vmap  [oneDNN on]                              22.51 ms
+ENSEMBLE   32 MLPs w64 b1 torch.vmap  [oneDNN off]                              2.76 ms
+ENSEMBLE diff torch.vmap: 1.8e-07
+ENSEMBLE   32 MLPs w64 b1 stacked weights + baddbmm  [oneDNN on]               21.39 ms
+ENSEMBLE   32 MLPs w64 b1 stacked weights + baddbmm  [oneDNN off]               1.10 ms
+ENSEMBLE diff stacked weights + baddbmm: 1.2e-07
+ENSEMBLE   32 MLPs w64 b64 one after another  [oneDNN on]                      43.89 ms
+ENSEMBLE   32 MLPs w64 b64 one after another  [oneDNN off]                     16.00 ms
+ENSEMBLE diff one after another: 0.0e+00
+ENSEMBLE   32 MLPs w64 b64 torch.vmap  [oneDNN on]                             35.53 ms
+ENSEMBLE   32 MLPs w64 b64 torch.vmap  [oneDNN off]                            11.71 ms
+ENSEMBLE diff torch.vmap: 1.8e-07
+ENSEMBLE   32 MLPs w64 b64 stacked weights + baddbmm  [oneDNN on]              37.13 ms
+ENSEMBLE   32 MLPs w64 b64 stacked weights + baddbmm  [oneDNN off]              8.46 ms
+ENSEMBLE diff stacked weights + baddbmm: 0.0e+00
+ENSEMBLE   8 MLPs w512 b16 one after another  [oneDNN on]                      34.94 ms
+ENSEMBLE   8 MLPs w512 b16 one after another  [oneDNN off]                     20.25 ms
+ENSEMBLE diff one after another: 0.0e+00
+ENSEMBLE   8 MLPs w512 b16 torch.vmap  [oneDNN on]                             29.71 ms
+ENSEMBLE   8 MLPs w512 b16 torch.vmap  [oneDNN off]                            17.24 ms
+ENSEMBLE diff torch.vmap: 4.3e-07
+ENSEMBLE   8 MLPs w512 b16 stacked weights + baddbmm  [oneDNN on]              27.79 ms
+ENSEMBLE   8 MLPs w512 b16 stacked weights + baddbmm  [oneDNN off]             14.63 ms
+ENSEMBLE diff stacked weights + baddbmm: 0.0e+00
+== lora  (669 MB free)
+LORA       8 layers w576 r8 b1 adapters separate  [oneDNN on]                  27.43 ms
+LORA       8 layers w576 r8 b1 adapters separate  [oneDNN off]                  7.50 ms
+LORA       8 layers w576 r8 b1 adapters merged  [oneDNN on]                    20.05 ms
+LORA       8 layers w576 r8 b1 adapters merged  [oneDNN off]                    6.00 ms
+LORA diff 6.5e-07
+LORA       8 layers w576 r64 b1 adapters separate  [oneDNN on]                 30.01 ms
+LORA       8 layers w576 r64 b1 adapters separate  [oneDNN off]                 8.56 ms
+LORA       8 layers w576 r64 b1 adapters merged  [oneDNN on]                   20.25 ms
+LORA       8 layers w576 r64 b1 adapters merged  [oneDNN off]                   6.03 ms
+LORA diff 6.2e-07
+LORA       8 layers w2048 r8 b1 adapters separate  [oneDNN on]                185.42 ms
+LORA       8 layers w2048 r8 b1 adapters separate  [oneDNN off]                36.96 ms
+LORA       8 layers w2048 r8 b1 adapters merged  [oneDNN on]                  167.38 ms
+LORA       8 layers w2048 r8 b1 adapters merged  [oneDNN off]                  31.03 ms
+== stopped by the guard: only 126 MB free
+== lora exited with -9
+== lmtrain  (648 MB free)
+LMHEAD     loss+backward, 25% labelled, every position  [oneDNN on]           933.28 ms
+LMHEAD     loss+backward, 25% labelled, every position  [oneDNN off]          844.90 ms
+LMHEAD     loss+backward, 25% labelled, labelled positions only  [oneDNN on]     317.79 ms
+LMHEAD     loss+backward, 25% labelled, labelled positions only  [oneDNN off]     305.72 ms
+LMHEAD diff loss 0.0e+00 weight grad 0.0e+00 input grad 0.0e+00
+LMHEAD     loss+backward, 75% labelled, every position  [oneDNN on]           936.43 ms
+LMHEAD     loss+backward, 75% labelled, every position  [oneDNN off]          864.00 ms
+LMHEAD     loss+backward, 75% labelled, labelled positions only  [oneDNN on]     700.35 ms
+LMHEAD     loss+backward, 75% labelled, labelled positions only  [oneDNN off]     666.61 ms
+LMHEAD diff loss 9.0e-08 weight grad 0.0e+00 input grad 0.0e+00
+LMHEAD     loss+backward, 100% labelled, every position  [oneDNN on]          957.77 ms
+LMHEAD     loss+backward, 100% labelled, every position  [oneDNN off]         864.25 ms
+LMHEAD     loss+backward, 100% labelled, labelled positions only  [oneDNN on]     940.29 ms
+LMHEAD     loss+backward, 100% labelled, labelled positions only  [oneDNN off]     864.94 ms
+LMHEAD diff loss 0.0e+00 weight grad 0.0e+00 input grad 0.0e+00
+== embed  (631 MB free)
+
+-- sparse embedding gradients, tables sized to fit (probe/training_tuner.py . embed)
+EMBED      vocab 100000 d32 sgd sparse=False [oneDNN on]                       27.46 ms  peak 348 MB
+EMBED      vocab 100000 d32 sgd sparse=False [oneDNN off]                      26.68 ms  peak 348 MB
+EMBED      vocab 100000 d32 sgd sparse=True [oneDNN on]                         7.12 ms  peak 336 MB
+EMBED      vocab 100000 d32 sgd sparse=True [oneDNN off]                        6.37 ms  peak 336 MB
+EMBED sparse vs dense SGD after 16 steps: largest weight difference 4.76837158203125e-07
+EMBED      vocab 100000 d32 adam sparse=False [oneDNN on]                     107.09 ms  peak 400 MB
+EMBED      vocab 100000 d32 adam sparse=False [oneDNN off]                    105.12 ms  peak 400 MB
+EMBED      vocab 100000 d32 adam sparse=True [oneDNN on]                       16.06 ms  peak 368 MB
+EMBED      vocab 100000 d32 adam sparse=True [oneDNN off]                      15.13 ms  peak 368 MB
+EMBED      vocab 200000 d16 sgd sparse=False [oneDNN on]                       27.32 ms  peak 348 MB
+EMBED      vocab 200000 d16 sgd sparse=False [oneDNN off]                      26.47 ms  peak 348 MB
+EMBED      vocab 200000 d16 sgd sparse=True [oneDNN on]                         6.45 ms  peak 336 MB
+EMBED      vocab 200000 d16 sgd sparse=True [oneDNN off]                        5.64 ms  peak 336 MB
+EMBED sparse vs dense SGD after 16 steps: largest weight difference 2.384185791015625e-07
+EMBED      vocab 200000 d16 adam sparse=False [oneDNN on]                      99.31 ms  peak 403 MB
+EMBED      vocab 200000 d16 adam sparse=False [oneDNN off]                     99.86 ms  peak 403 MB
+EMBED      vocab 200000 d16 adam sparse=True [oneDNN on]                       12.81 ms  peak 368 MB
+EMBED      vocab 200000 d16 adam sparse=True [oneDNN off]                      12.03 ms  peak 368 MB
