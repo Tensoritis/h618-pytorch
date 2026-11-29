@@ -114,7 +114,8 @@ class FastMode(TorchFunctionMode):
         b = args[2] if len(args) > 2 else kwargs.get("bias")
         if not self.linear or not ops._usable(x, w) or x.numel() == 0:
             return None
-        cached = not ops._needs_grad(x, w, b)      # inference: the weight stays packed
+        # inference: the weight stays packed (an inference tensor cannot be tracked, so no)
+        cached = not ops._needs_grad(x, w, b) and not w.is_inference()
         if not _big_enough(x.numel() // max(x.shape[-1], 1) * w.numel(), linear=cached):
             return None
         # ops.linear ignores the cache while gradients are needed; in inference this keeps a

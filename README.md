@@ -1,7 +1,6 @@
 # h618-pytorch
 
-Faster PyTorch matrix multiplies, for inference and training, on the **Allwinner H618**
-(4 x Cortex-A53, for example the Orange Pi Zero3).
+Faster PyTorch on the **Allwinner H618** (4 x Cortex-A53, for example the Orange Pi Zero3).
 
 A small C kernel library (`csrc/h618_neon.c`) does the math: a **12x8 micro-kernel in AArch64
 assembly, chosen by timing candidates on this chip**, a thread pool, and a cache for packed
@@ -9,9 +8,144 @@ weights. The `h618_torch` package connects it to PyTorch through `ctypes`, and h
 to torch where torch measured faster. It is ported from my
 [a733-pytorch](https://github.com/kenedii/a733-pytorch) project.
 
-## If you used a version before 2026-11-28: two silent bugs are fixed
+## Start here: `optimize()`
 
-Neither raised an error. Please update, and rerun anything that depended on them.
+```python
+from h618_torch import optimize
+
+fast = optimize(model.eval(), [(x1,), (x2,)])   # a few real inputs, one per shape you expect
+print(fast.report())                            # every option, its time and its output error
+y = fast(x)
+```
+
+No single setting is fastest for every model on this chip, so `optimize()` assumes nothing. It
+builds each option for **your** model, compares every output with default PyTorch, times the
+ones that match, and returns the winner. It tries plain PyTorch options (oneDNN off entirely or
+outside convolutions, channels_last, traced and frozen graphs, oneDNN graph fusion), this
+repository's kernels, and combinations.
+
+Measured on the board, float32, 4 threads. After the search, each winner was timed again
+against default PyTorch, alternating the two:
+
+| Model | Batch | PyTorch default | `optimize()` | Speedup | What it chose |
+|---|---:|---:|---:|---:|---|
+| MLP 784-2048-2048-1024-10 | 1 | 43.8 ms | 9.11 ms | **4.81x** | `onednn-off` |
+| LSTM 2 x 512, seq 64 | 1 | 951 ms | 211 ms | **4.51x** | `jit-freeze+onednn-off` |
+| DLRM-like, 8 tables | 64 | 30.0 ms | 6.67 ms | **4.49x** | `jit-freeze+onednn-off` |
+| DLRM-like, 8 tables | 1 | 7.64 ms | 2.11 ms | **3.62x** | `jit-freeze+onednn-off` |
+| Llama-like 8L d576, 1 token + 256 cached | 1 | 341 ms | 96.8 ms | **3.52x** | `onednn-off` |
+| MobileNet-like, 224x224 | 1 | 384 ms | 134 ms | **2.87x** | `jit-onednn` |
+| MLP 784-2048-2048-1024-10 | 64 | 141 ms | 70.6 ms | **2.00x** | `kernels` |
+| ResNet-10, 32x32 | 1 | 26.8 ms | 14.0 ms | **1.92x** | `channels-last+jit-onednn` |
+| VAE (MLP, SiLU) | 64 | 69.5 ms | 36.5 ms | **1.91x** | `jit-freeze` |
+| `nn.TransformerEncoder` 4L d256, seq 128 | 1 | 110 ms | 60.8 ms | **1.80x** | `jit-freeze+onednn-off` |
+| Llama-like 8L d576, 128-token prompt | 1 | 1001 ms | 574 ms | **1.74x** | `jit-freeze` |
+| Encoder 6L d384, seq 128 | 1 | 333 ms | 197 ms | **1.69x** | `onednn-off` |
+| ResNet-10, 32x32 | 16 | 246 ms | 153 ms | **1.61x** | `channels-last+jit-onednn` |
+| CNN 2 conv + 2 fc, 28x28 | 1 | 6.08 ms | 3.86 ms | **1.57x** | `onednn-off` |
+| ViT-Tiny/16, 224x224 | 1 | 332 ms | 223 ms | **1.49x** | `jit-freeze` |
+
+The geometric mean is 2.4x. The relative output difference was at most 1.4e-6 on every row. The
+search took 11 s to 4 minutes (the long ones are the two Llama-like cases), and the process
+peaked at 289 to 774 MB including the model. These are random weights and one input shape each.
+Where two options are within a few percent, another run may pick the other one. To skip the
+search next time, pass `candidates=[fast.name]`. Log: `results/optimize-models.txt`.
+
+### What protects you from a wrong answer
+
+- An option is kept only if **every output** matches default PyTorch within `tolerance` (1e-4)
+  on every input you give. With one input, a made-up second one with the same shape is checked too.
+- A traced graph freezes Python control flow and often input shapes. In the test model, a raw
+  trace was off by 129% on a longer sequence. `optimize()` therefore uses a trace **only for
+  shapes it verified**, and runs every other shape through the best untraced option.
+- A branch that depends on tensor **values** is caught only if some input takes it. Pass a
+  varied set of inputs, or `trace=False` for such a model.
+- Your model is not modified, global PyTorch switches are restored after every call, and models
+  that give different outputs for the same input are refused.
+- It is for **inference with fixed weights**. A traced or converted copy does not see later weight
+  changes. The switches are process-wide, so do not call the result from several threads at once.
+- Tracing uses `torch.jit`, which PyTorch has deprecated. It works in torch 2.15, the version
+  tested. A later release without it would drop those options from the search.
+
+### INT8, if you can accept the accuracy change
+
+`optimize(model, inputs, int8=True, calibration=real_data)` also tries PyTorch's dynamic INT8
+(`Linear`, LSTM) and static INT8 (convolution models, `qnnpack`). In the manual sweep, compared
+with the fastest float32 option:
+
+| Model, batch | Best stock float32 | Best INT8 | Output difference |
+|---|---:|---:|---:|
+| MobileNet-like, 1 | 127 ms | 60 ms (static, `qnnpack`) | 3.9e-3 |
+| ResNet-10, 16 | 152 ms | 101 ms (static, `qnnpack`) | 5.8e-3 |
+| LSTM, 1 | 201 ms | 79 ms (dynamic, `onednn`) | 1.4e-2 |
+| MLP, 64 | 69.9 ms | 38.4 ms (dynamic, `onednn`) | 1.7e-2 |
+| MLP, 1 | 8.70 ms | 5.57 ms (dynamic, `onednn`) | 1.6e-2 |
+| Llama-like step, 1 | 91.3 ms | 64.0 ms (dynamic, `onednn`) | 2.0e-2 |
+| Encoder, 1 | 191 ms | 151 ms (dynamic, `onednn`) | 4.3e-2 |
+
+These are output differences with random weights, **not accuracy**. Check accuracy on your own
+validation data, and calibrate static INT8 with real inputs. Static INT8 through the `onednn`
+engine was **3x to 7x slower** than even default float32, so `optimize()` does not try it. DLRM got nothing
+from INT8, and neither did ResNet-10 at batch 1 or ViT.
+
+## The one-line fix: oneDNN's `Linear` is slow here
+
+By default, PyTorch runs `nn.Linear` on this chip through oneDNN. In every one of 30 shapes we
+timed (`results/opbench.txt`), turning oneDNN off made it faster, by **1.2x to 8x**. Plain
+`torch.mm` and `a @ b` did not change.
+
+```python
+torch.backends.mkldnn.enabled = False      # whole process: best for Linear-heavy models
+```
+
+```bash
+TORCH_MKLDNN_MATMUL_MIN_DIM=1000000000 python app.py   # Linear only; set it before Python starts
+```
+
+The first line also speeds up `nn.LSTM` (4.5x here), but **do not use it blindly on convolution
+models**: depthwise convolutions in channels_last layout became up to **50x slower**, and
+batched ResNet-10 1.2x slower. The environment variable leaves convolutions alone but does
+nothing for `nn.LSTM`, and setting it after PyTorch has started has no effect.
+
+**This changes how to read the rest of this page.** The speedups in the older tables below were
+measured against PyTorch's default. Against PyTorch with these options, **the kernel library no
+longer beats PyTorch on any whole float32 model we tested** by more than 3%:
+
+| Model, batch | PyTorch default | oneDNN off | Best stock float32 | Best with the kernels |
+|---|---:|---:|---:|---:|
+| Llama-like step, 1 | 307 | 91.8 | **91.3** | 102 (`wf16`) |
+| Encoder, 1 | 327 | 192 | **191** | 206 |
+| `nn.TransformerEncoder`, 1 | 111 | 64.6 | **60.5** | 79.1 |
+| LSTM, 1 | 911 | 201 | **201** | 202 |
+| MLP, 1 | 44.1 | 8.71 | **8.70** | 8.87 (`wf16`) |
+| MLP, 64 | 145 | 70.6 | 69.9 | **68.6** |
+| DLRM-like, 1 | 6.93 | 3.04 | **1.78** | 4.77 |
+| DLRM-like, 64 | 29.7 | 8.02 | **6.29** | 10.7 |
+| VAE, 64 | 70.6 | 36.0 | **35.8** | 42.2 |
+| ViT-Tiny, 1 | 328 | 216 | **216** | 242 |
+| CNN, 1 | 5.93 | 3.55 | **3.55** | 4.59 |
+| ResNet-10, 1 | 26.3 | 23.5 | **13.2** | 27.9 |
+| ResNet-10, 16 | 240 | 288 | **152** | 247 |
+| MobileNet-like, 1 | 350 | 425 | **127** | 364 |
+
+Times are in ms (`results/sweep-combos.txt`). The kernels were not combined with traced graphs,
+which cannot see their dispatch. They still win on **single large layers at small batches**: a
+2048 x 2048 `Linear` took 5.2 ms at batch 4 against 17.3 ms with oneDNN off, and 10.0 against
+25.4 ms at batch 16. At batch 1, oneDNN off was faster (4.0 against 5.0 ms). `optimize()` tries
+them and uses them only where they win on your model.
+
+### Settings that made no difference
+
+`THP_MEM_ALLOC_ENABLE=1`, glibc huge pages (`glibc.malloc.hugetlb=1`), raising glibc's mmap and
+trim thresholds, and `LRU_CACHE_CAPACITY=1024` each changed times by about 6% or less, in both
+directions, across the sweep (`results/sweep-options.txt`). `torch.compile` could not build C++ on this image because
+`Python.h` is missing (`sudo apt install python3-dev` should provide it; we did not test that).
+It ran only for the LSTM and `nn.TransformerEncoder`, and gave no speedup there. No ONNX Runtime
+or ExecuTorch was installed, so we did not measure them.
+
+## If you used an earlier version: three bugs are fixed
+
+Please update. The first two raised no error, so rerun anything that depended on them.
 
 1. **Training lost gradients.** Under `fast_mode()`, a matmul that needed gradients (`a @ b`,
    `mm`, `matmul`, `bmm`, `addmm`, `baddbmm`) returned the right output but passed **no
@@ -22,31 +156,24 @@ Neither raised an error. Please update, and rerun anything that depended on them
    **old** values if the shape was the same. Python noticed the change, but the C repack call
    did nothing for a key it already held.
 
-Both now have tests that compare against stock torch (`tests/test_grad.py`,
+3. **`torch.inference_mode()` crashed** with `Inference tensors do not track version counter` if
+   it surrounded the first call of a process (when the library calibrates), or if a model's
+   weights were created inside it. Weights like that are now simply not cached.
+
+All three now have tests that compare against stock torch (`tests/test_grad.py`,
 `tests/test_fastpath.py`). The failing runs from before the fixes are in
-`results/bug-gradients-before.txt` and `results/bug-stale-weights-before.txt`.
+`results/bug-gradients-before.txt`, `results/bug-stale-weights-before.txt` and
+`results/bug-inference-mode.txt`.
 
 One limit remains: a weight changed through `.data` (as some EMA code does) leaves no trace the
 cache can see. Call `h618_torch.release()` after doing that. Optimizer steps are covered,
 including `fused=True`, which does not move PyTorch's version counter.
 
-## Read this first: batch-of-1 and INT8
+## Kernels against PyTorch's INT8
 
-If your model can tolerate about **1.5-4.3% relative output difference**, PyTorch's own dynamic INT8 was
-faster on this board than anything in this library, on every row we tested. If you need results
-close to float32, this library is the faster choice, and its `wf16` option is the big win for
-batch-of-1 work.
-
-```python
-# PyTorch's INT8: fastest here, least exact. Needs no part of this library.
-torch.backends.quantized.engine = "onednn"
-model = torch.ao.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8)
-```
-
-```bash
-# This library with fp16 weights: set it before the first use
-H618_OPTS=wf16=1 python your_script.py
-```
+An earlier comparison, made **against PyTorch's default float32** (see above for the fairer
+baseline). `torch INT8` is dynamic INT8 on the `onednn` engine. `H618_OPTS=wf16=1`, set before
+first use, turns on fp16 weights.
 
 One session, torch 2.15.0, 4 threads, random weights, milliseconds (lower is better). `diff` is
 the range of relative output difference from PyTorch fp32 across these rows.
@@ -94,9 +221,10 @@ it. It needs `kc <= 1024` (the default is 256).
 ## Status
 
 Measured on a real H618 board. C tests: 602 checks and 92,407 randomized checks, 0 failures
-(the C library did not change since). Python tests, each with `wf16` off and on: gradients
-26/26, cached inference 46/46, weight cache 32/32, cross-process 7/7. The model tables
-further down come from the build before `wf16`, the shorter Python path and the two fixes.
+(the C library did not change since). Python tests: `optimize()` 44/44; and with `wf16` off and
+on, `inference_mode` 15/15, gradients 26/26, cached inference 46/46, weight cache 32/32,
+cross-process 7/7. The model tables further down come from the build before `wf16`, the shorter
+Python path and the fixes, and compare with PyTorch's default.
 
 ## Python call overhead
 
@@ -131,6 +259,25 @@ session in the table above). `H618_FASTPATH=0` turns the short path off. Logs:
 `results/python-delay.txt`, `results/fastpath-ab.txt`.
 
 ## Training
+
+**Start with oneDNN off.** One SGD step, default PyTorch against
+`torch.backends.mkldnn.enabled = False`:
+
+| Model, batch | Default | oneDNN off | Speedup |
+|---|---:|---:|---:|
+| MLP, 64 | 291 ms | 232 ms | **1.26x** |
+| LoRA r8 on frozen 4 x 2048, 16 | 254 ms | 207 ms | **1.23x** |
+| CNN, 64 | 294 ms | 262 ms | **1.12x** |
+| ResNet-10, 16 | 1081 ms | 1059 ms | 1.02x |
+
+It was also **more accurate**. Against a float64 reference, MLP gradients were off by 3.9e-4
+with oneDNN and 4.1e-7 without it. The other three models checked were all around 1e-6 or
+better, and each was closer with oneDNN off (`results/grad-accuracy.txt`; the ResNet and LoRA
+checks used batch 4, the CNN batch 16). Check depthwise convolution models before using it. In
+this sweep, the best the kernels added on top was nothing: oneDNN off alone was as fast or faster
+on all four (`results/sweep-combos.txt`). `optimize()` is for inference only.
+
+The rest of this section is the earlier work on the kernels, compared with the default.
 
 Where one MLP step went (batch 64, before this change): with the kernels the forward pass was
 faster than torch (about 107 against 125-133 ms), but the backward pass was much slower (about
@@ -215,7 +362,8 @@ All rows, including fp16 operands: [results/kernels-compare.txt](results/kernels
 
 ## Results: PyTorch models
 
-Speedup over stock PyTorch (above 1.00x is faster). torch 2.15.0 CPU, 4 threads, `auto` mode,
+Speedup over **default** PyTorch, with oneDNN on (above 1.00x is faster; see
+[the fairer comparison](#the-one-line-fix-onednns-linear-is-slow-here)). torch 2.15.0 CPU, 4 threads, `auto` mode,
 random weights, 3 rounds, 25 s cooldown between rows. The "old kernel" column is the same
 build with `no12=1`, run later in the same session.
 
@@ -268,6 +416,8 @@ path, which is for development only.
 
 ## Use
 
+Most people only need [`optimize()`](#start-here-optimize). To use the kernels directly:
+
 ```python
 import h618_torch
 
@@ -314,7 +464,7 @@ The board's passive thermal trips start at 60 °C, so let it cool between runs.
 | Path | Contents |
 |---|---|
 | `csrc/` | kernel library; `gen_kernel_a53.py` generates the assembly kernel |
-| `h618_torch/` | the PyTorch package |
+| `h618_torch/` | the PyTorch package (`auto.py` is `optimize()`) |
 | `tools/` | C correctness tests and randomized stress test |
 | `bench/`, `tests/` | benchmarks and Python tests |
 | `probe/` | the chip microprobe, the feasibility probes, and the delay and training measurements |

@@ -1,0 +1,286 @@
+# Round 1: stock PyTorch options, one process each (probe/sweep.py). "diff" is the relative output difference from default PyTorch.
+# "h618" fails here with the inference_mode bug, fixed afterwards. torch.compile fails because Python.h is not installed.
+
+infer cnn             b1    base                     5.95 ms  diff 0.0e+00  first 0.1s  peak 244 MB  43->45C
+infer cnn             b1    thp                      5.96 ms  diff 0.0e+00  first 0.0s  peak 244 MB  44->46C
+infer cnn             b1    hugetlb                  5.97 ms  diff 0.0e+00  first 0.0s  peak 244 MB  44->47C
+infer cnn             b1    keep-heap                5.95 ms  diff 0.0e+00  first 0.0s  peak 244 MB  44->47C
+infer cnn             b1    lru-cache                5.95 ms  diff 0.0e+00  first 0.0s  peak 244 MB  44->47C
+infer cnn             b1    no-onednn                3.57 ms  diff 1.4e-06  first 0.0s  peak 237 MB  44->47C
+infer cnn             b1    channels-last            6.11 ms  diff 8.4e-07  first 0.0s  peak 244 MB  45->47C
+infer cnn             b1    fuse-bn             skipped: no BatchNorm  45->47C
+infer cnn             b1    jit-freeze               4.09 ms  diff 6.0e-07  first 0.4s  peak 256 MB  45->47C
+infer cnn             b1    jit-onednn               4.68 ms  diff 0.0e+00  first 0.3s  peak 258 MB  45->48C
+infer cnn             b1    compile             InductorError: CppCompileError: C++ compile error  45->46C
+infer cnn             b1    compile-freeze      InductorError: CppCompileError: C++ compile error  45->48C
+infer cnn             b1    h618                RuntimeError: Inference tensors do not track version counter.  45->48C
+infer cnn             b1    h618-wf16           RuntimeError: Inference tensors do not track version counter.  46->48C
+infer cnn             b1    int8dyn-onednn           3.48 ms  diff 1.4e-02  first 0.1s  peak 249 MB  46->48C
+infer cnn             b1    int8dyn-qnnpack          3.63 ms  diff 1.3e-02  first 0.0s  peak 245 MB  46->48C
+infer cnn             b1    int8static-onednn       20.10 ms  diff 1.0e-02  first 0.0s  peak 364 MB  45->48C
+infer cnn             b1    int8static-qnnpack       2.72 ms  diff 1.3e-02  first 0.0s  peak 349 MB  46->47C
+infer cnn             b1    base-again               5.95 ms  diff 0.0e+00  first 0.0s  peak 245 MB  46->49C
+infer resnet          b1    base                    26.48 ms  diff 0.0e+00  first 0.1s  peak 255 MB  46->48C
+infer resnet          b1    thp                     26.27 ms  diff 0.0e+00  first 0.0s  peak 255 MB  46->48C
+infer resnet          b1    hugetlb                 26.20 ms  diff 0.0e+00  first 0.0s  peak 259 MB  46->48C
+infer resnet          b1    keep-heap               26.24 ms  diff 0.0e+00  first 0.0s  peak 255 MB  46->49C
+infer resnet          b1    lru-cache               26.36 ms  diff 0.0e+00  first 0.0s  peak 255 MB  46->48C
+infer resnet          b1    no-onednn               23.76 ms  diff 2.9e-07  first 0.0s  peak 249 MB  45->48C
+infer resnet          b1    channels-last           24.10 ms  diff 1.5e-07  first 0.0s  peak 257 MB  46->49C
+infer resnet          b1    fuse-bn                 24.23 ms  diff 2.2e-07  first 0.0s  peak 268 MB  46->48C
+infer resnet          b1    jit-freeze              17.55 ms  diff 2.8e-07  first 0.3s  peak 278 MB  45->49C
+infer resnet          b1    jit-onednn              13.60 ms  diff 2.2e-07  first 0.3s  peak 283 MB  45->49C
+infer resnet          b1    compile             InductorError: CppCompileError: C++ compile error  46->47C
+infer resnet          b1    compile-freeze      InductorError: CppCompileError: C++ compile error  45->47C
+infer resnet          b1    h618                RuntimeError: Inference tensors do not track version counter.  45->47C
+infer resnet          b1    h618-wf16           RuntimeError: Inference tensors do not track version counter.  45->47C
+infer resnet          b1    int8dyn-onednn          26.03 ms  diff 3.0e-03  first 0.1s  peak 265 MB  44->48C
+infer resnet          b1    int8dyn-qnnpack         26.15 ms  diff 1.7e-03  first 0.0s  peak 265 MB  45->48C
+infer resnet          b1    int8static-onednn      127.45 ms  diff 5.9e-03  first 0.2s  peak 385 MB  46->48C
+infer resnet          b1    int8static-qnnpack      13.66 ms  diff 5.7e-03  first 0.1s  peak 370 MB  45->47C
+infer resnet          b1    base-again              26.33 ms  diff 0.0e+00  first 0.0s  peak 255 MB  45->48C
+infer mobilenet       b1    base                   351.04 ms  diff 0.0e+00  first 0.4s  peak 286 MB  45->48C
+infer mobilenet       b1    thp                    350.76 ms  diff 0.0e+00  first 0.4s  peak 286 MB  45->48C
+infer mobilenet       b1    hugetlb                350.29 ms  diff 0.0e+00  first 0.5s  peak 281 MB  46->48C
+infer mobilenet       b1    keep-heap              350.57 ms  diff 0.0e+00  first 0.4s  peak 290 MB  46->48C
+infer mobilenet       b1    lru-cache              352.85 ms  diff 0.0e+00  first 0.4s  peak 286 MB  46->48C
+infer mobilenet       b1    no-onednn              425.64 ms  diff 7.3e-11  first 0.5s  peak 278 MB  46->49C
+infer mobilenet       b1    channels-last          193.51 ms  diff 0.0e+00  first 0.2s  peak 281 MB  46->48C
+infer mobilenet       b1    fuse-bn                348.93 ms  diff 0.0e+00  first 0.4s  peak 312 MB  46->49C
+infer mobilenet       b1    jit-freeze             148.66 ms  diff 7.3e-11  first 0.5s  peak 321 MB  46->48C
+infer mobilenet       b1    jit-onednn             128.91 ms  diff 0.0e+00  first 0.6s  peak 337 MB  46->49C
+infer mobilenet       b1    compile             InductorError: CppCompileError: C++ compile error  46->46C
+infer mobilenet       b1    compile-freeze      InductorError: CppCompileError: C++ compile error  45->47C
+infer mobilenet       b1    h618                RuntimeError: Inference tensors do not track version counter.  45->48C
+infer mobilenet       b1    h618-wf16           RuntimeError: Inference tensors do not track version counter.  45->48C
+infer mobilenet       b1    int8dyn-onednn         356.64 ms  diff 1.5e-08  first 0.6s  peak 309 MB  46->48C
+infer mobilenet       b1    int8dyn-qnnpack        363.35 ms  diff 0.0e+00  first 0.5s  peak 309 MB  46->49C
+infer mobilenet       b1    int8static-onednn     1366.05 ms  diff 3.9e-03  first 1.4s  peak 448 MB  46->48C
+infer mobilenet       b1    int8static-qnnpack      60.87 ms  diff 3.9e-03  first 0.2s  peak 403 MB  47->48C
+infer mobilenet       b1    base-again             350.11 ms  diff 0.0e+00  first 0.4s  peak 286 MB  46->48C
+infer vit             b1    base                   330.35 ms  diff 0.0e+00  first 0.5s  peak 281 MB  46->49C
+infer vit             b1    thp                    327.79 ms  diff 0.0e+00  first 0.3s  peak 283 MB  46->50C
+infer vit             b1    hugetlb                328.91 ms  diff 0.0e+00  first 0.4s  peak 278 MB  47->50C
+infer vit             b1    keep-heap              328.19 ms  diff 0.0e+00  first 0.3s  peak 283 MB  47->50C
+infer vit             b1    lru-cache              328.99 ms  diff 0.0e+00  first 0.3s  peak 282 MB  47->50C
+infer vit             b1    no-onednn              217.02 ms  diff 1.1e-06  first 0.2s  peak 277 MB  47->50C
+infer vit             b1    channels-last          328.01 ms  diff 0.0e+00  first 0.3s  peak 282 MB  47->49C
+infer vit             b1    fuse-bn             skipped: no BatchNorm  47->48C
+infer vit             b1    jit-freeze             218.85 ms  diff 1.0e-06  first 0.7s  peak 335 MB  46->49C
+infer vit             b1    jit-onednn             520.57 ms  diff 0.0e+00  first 0.7s  peak 343 MB  46->49C
+infer vit             b1    compile             InductorError: CppCompileError: C++ compile error  47->46C
+infer vit             b1    compile-freeze      InductorError: CppCompileError: C++ compile error  45->46C
+infer vit             b1    h618                RuntimeError: Inference tensors do not track version counter.  45->46C
+infer vit             b1    h618-wf16           RuntimeError: Inference tensors do not track version counter.  45->47C
+infer vit             b1    int8dyn-onednn         217.11 ms  diff 4.2e-02  first 0.4s  peak 354 MB  45->48C
+infer vit             b1    int8dyn-qnnpack        248.18 ms  diff 2.1e-02  first 0.4s  peak 328 MB  45->48C
+infer vit             b1    int8static-onednn   RuntimeError: 'len' is not supported in symbolic tracing by default. If you want this call to be recorded, please call torch.fx.wrap('len') at module scope  45->47C
+infer vit             b1    int8static-qnnpack  RuntimeError: 'len' is not supported in symbolic tracing by default. If you want this call to be recorded, please call torch.fx.wrap('len') at module scope  45->46C
+infer vit             b1    base-again             327.33 ms  diff 0.0e+00  first 0.4s  peak 282 MB  45->48C
+infer resnet          b16   base                   240.40 ms  diff 0.0e+00  first 0.3s  peak 262 MB  45->48C
+infer resnet          b16   thp                    241.12 ms  diff 0.0e+00  first 0.3s  peak 262 MB  45->48C
+infer resnet          b16   hugetlb                239.25 ms  diff 0.0e+00  first 0.3s  peak 262 MB  46->48C
+infer resnet          b16   keep-heap              238.99 ms  diff 0.0e+00  first 0.3s  peak 262 MB  46->49C
+infer resnet          b16   lru-cache              240.40 ms  diff 0.0e+00  first 0.3s  peak 262 MB  46->48C
+infer resnet          b16   no-onednn              288.29 ms  diff 4.8e-07  first 0.3s  peak 275 MB  46->48C
+infer resnet          b16   channels-last          190.54 ms  diff 1.1e-07  first 0.2s  peak 260 MB  46->48C
+infer resnet          b16   fuse-bn                226.89 ms  diff 2.1e-07  first 0.3s  peak 279 MB  45->48C
+infer resnet          b16   jit-freeze             164.48 ms  diff 3.6e-07  first 0.5s  peak 279 MB  46->48C
+infer resnet          b16   jit-onednn             152.05 ms  diff 2.1e-07  first 0.5s  peak 286 MB  45->48C
+infer resnet          b16   compile             InductorError: CppCompileError: C++ compile error  45->46C
+infer resnet          b16   compile-freeze      InductorError: CppCompileError: C++ compile error  45->46C
+infer resnet          b16   h618                RuntimeError: Inference tensors do not track version counter.  45->47C
+infer resnet          b16   h618-wf16           RuntimeError: Inference tensors do not track version counter.  45->48C
+infer resnet          b16   int8dyn-onednn         239.93 ms  diff 3.1e-03  first 0.3s  peak 273 MB  45->48C
+infer resnet          b16   int8dyn-qnnpack        240.73 ms  diff 1.7e-03  first 0.3s  peak 272 MB  46->48C
+infer resnet          b16   int8static-onednn     1780.99 ms  diff 6.8e-03  first 1.8s  peak 413 MB  46->49C
+infer resnet          b16   int8static-qnnpack     102.61 ms  diff 5.8e-03  first 0.2s  peak 375 MB  46->48C
+infer resnet          b16   base-again             239.91 ms  diff 0.0e+00  first 0.3s  peak 262 MB  46->49C
+infer llm-decode      b1    base                   306.28 ms  diff 0.0e+00  first 0.6s  peak 570 MB  46->47C
+infer llm-decode      b1    thp                    305.05 ms  diff 0.0e+00  first 0.6s  peak 585 MB  46->48C
+infer llm-decode      b1    hugetlb                305.45 ms  diff 0.0e+00  first 0.8s  peak 575 MB  46->47C
+infer llm-decode      b1    keep-heap              308.24 ms  diff 0.0e+00  first 1.2s  peak 588 MB  45->48C
+infer llm-decode      b1    lru-cache              306.25 ms  diff 0.0e+00  first 0.6s  peak 579 MB  46->47C
+infer llm-decode      b1    no-onednn               92.30 ms  diff 5.6e-07  first 0.1s  peak 517 MB  46->48C
+infer llm-decode      b1    channels-last       skipped: no 4-D convolution input  46->48C
+infer llm-decode      b1    fuse-bn             skipped: no BatchNorm  46->48C
+infer llm-decode      b1    jit-freeze             108.60 ms  diff 0.0e+00  first 2.2s  peak 679 MB  46->48C
+infer llm-decode      b1    jit-onednn             130.22 ms  diff 0.0e+00  first 0.7s  peak 663 MB  46->48C
+infer llm-decode      b1    compile             InductorError: CppCompileError: C++ compile error  46->46C
+infer llm-decode      b1    compile-freeze      InductorError: CppCompileError: C++ compile error  46->45C
+infer llm-decode      b1    h618                RuntimeError: Inference tensors do not track version counter.  45->47C
+infer llm-decode      b1    h618-wf16           RuntimeError: Inference tensors do not track version counter.  45->48C
+infer llm-decode      b1    int8dyn-onednn          65.97 ms  diff 2.0e-02  first 2.3s  peak 687 MB  45->47C
+infer llm-decode      b1    int8dyn-qnnpack         68.74 ms  diff 1.0e-02  first 5.0s  peak 712 MB  45->47C
+infer llm-decode      b1    int8static-onednn   skipped: static INT8 is tried on convolution models only  46->47C
+infer llm-decode      b1    int8static-qnnpack  skipped: static INT8 is tried on convolution models only  46->47C
+infer llm-decode      b1    base-again             306.85 ms  diff 0.0e+00  first 0.6s  peak 601 MB  46->49C
+infer llm-prefill     b1    base                   999.72 ms  diff 0.0e+00  first 1.1s  peak 590 MB  46->50C
+infer llm-prefill     b1    thp                    981.45 ms  diff 0.0e+00  first 1.1s  peak 590 MB  47->50C
+infer llm-prefill     b1    hugetlb                967.29 ms  diff 0.0e+00  first 1.1s  peak 587 MB  48->50C
+infer llm-prefill     b1    keep-heap              969.73 ms  diff 0.0e+00  first 1.1s  peak 591 MB  48->51C
+infer llm-prefill     b1    lru-cache              968.56 ms  diff 0.0e+00  first 1.1s  peak 591 MB  48->51C
+infer llm-prefill     b1    no-onednn              566.77 ms  diff 5.8e-07  first 0.6s  peak 514 MB  48->52C
+infer llm-prefill     b1    channels-last       skipped: no 4-D convolution input  48->49C
+infer llm-prefill     b1    fuse-bn             skipped: no BatchNorm  48->49C
+infer llm-prefill     b1    jit-freeze             576.44 ms  diff 5.6e-07  first 1.6s  peak 689 MB  47->50C
+infer llm-prefill     b1    jit-onednn             776.91 ms  diff 0.0e+00  first 1.4s  peak 644 MB  48->51C
+infer llm-prefill     b1    compile             InductorError: CppCompileError: C++ compile error  48->48C
+infer llm-prefill     b1    compile-freeze      InductorError: CppCompileError: C++ compile error  46->46C
+infer llm-prefill     b1    h618                RuntimeError: Inference tensors do not track version counter.  46->47C
+infer llm-prefill     b1    h618-wf16           RuntimeError: Inference tensors do not track version counter.  46->48C
+infer llm-prefill     b1    int8dyn-onednn         395.31 ms  diff 3.1e-02  first 2.1s  peak 738 MB  46->47C
+infer llm-prefill     b1    int8dyn-qnnpack        535.76 ms  diff 1.6e-02  first 2.6s  peak 741 MB  46->47C
+infer llm-prefill     b1    int8static-onednn   skipped: static INT8 is tried on convolution models only  46->48C
+infer llm-prefill     b1    int8static-qnnpack  skipped: static INT8 is tried on convolution models only  46->48C
+infer llm-prefill     b1    base-again             972.86 ms  diff 0.0e+00  first 1.4s  peak 589 MB  46->50C
+infer encoder         b1    base                   326.75 ms  diff 0.0e+00  first 0.4s  peak 307 MB  47->49C
+infer encoder         b1    thp                    323.79 ms  diff 0.0e+00  first 0.3s  peak 307 MB  47->50C
+infer encoder         b1    hugetlb                324.40 ms  diff 0.0e+00  first 0.5s  peak 310 MB  47->50C
+infer encoder         b1    keep-heap              323.83 ms  diff 0.0e+00  first 0.3s  peak 308 MB  47->50C
+infer encoder         b1    lru-cache              325.63 ms  diff 0.0e+00  first 0.3s  peak 307 MB  47->50C
+infer encoder         b1    no-onednn              191.09 ms  diff 6.2e-07  first 0.2s  peak 301 MB  47->50C
+infer encoder         b1    channels-last       skipped: no 4-D convolution input  47->48C
+infer encoder         b1    fuse-bn             skipped: no BatchNorm  46->48C
+infer encoder         b1    jit-freeze             194.62 ms  diff 4.6e-07  first 0.5s  peak 367 MB  45->49C
+infer encoder         b1    jit-onednn             801.64 ms  diff 0.0e+00  first 0.6s  peak 370 MB  46->48C
+infer encoder         b1    compile             InductorError: CppCompileError: C++ compile error  46->47C
+infer encoder         b1    compile-freeze      InductorError: CppCompileError: C++ compile error  45->47C
+infer encoder         b1    h618                RuntimeError: Inference tensors do not track version counter.  45->47C
+infer encoder         b1    h618-wf16           RuntimeError: Inference tensors do not track version counter.  45->47C
+infer encoder         b1    int8dyn-onednn         150.57 ms  diff 4.3e-02  first 0.3s  peak 394 MB  45->48C
+infer encoder         b1    int8dyn-qnnpack        183.29 ms  diff 1.0e-02  first 0.4s  peak 370 MB  46->48C
+infer encoder         b1    int8static-onednn   skipped: static INT8 is tried on convolution models only  45->47C
+infer encoder         b1    int8static-qnnpack  skipped: static INT8 is tried on convolution models only  45->47C
+infer encoder         b1    base-again             322.55 ms  diff 0.0e+00  first 0.3s  peak 308 MB  45->49C
+infer nn-transformer  b1    base                   111.05 ms  diff 0.0e+00  first 0.2s  peak 263 MB  46->48C
+infer nn-transformer  b1    thp                    110.56 ms  diff 0.0e+00  first 0.1s  peak 263 MB  45->48C
+infer nn-transformer  b1    hugetlb                109.83 ms  diff 0.0e+00  first 0.2s  peak 267 MB  45->49C
+infer nn-transformer  b1    keep-heap              111.01 ms  diff 0.0e+00  first 0.1s  peak 263 MB  46->48C
+infer nn-transformer  b1    lru-cache              110.71 ms  diff 0.0e+00  first 0.1s  peak 264 MB  45->48C
+infer nn-transformer  b1    no-onednn               64.80 ms  diff 2.4e-07  first 0.1s  peak 256 MB  46->48C
+infer nn-transformer  b1    channels-last       skipped: no 4-D convolution input  46->47C
+infer nn-transformer  b1    fuse-bn             skipped: no BatchNorm  46->47C
+infer nn-transformer  b1    jit-freeze             105.20 ms  diff 0.0e+00  first 0.4s  peak 270 MB  45->48C
+infer nn-transformer  b1    jit-onednn             104.83 ms  diff 0.0e+00  first 0.4s  peak 271 MB  45->48C
+infer nn-transformer  b1    compile                109.96 ms  diff 0.0e+00  first 10.1s  peak 433 MB  45->47C
+infer nn-transformer  b1    compile-freeze         109.51 ms  diff 0.0e+00  first 7.3s  peak 433 MB  45->47C
+infer nn-transformer  b1    h618                RuntimeError: Inference tensors do not track version counter.  45->47C
+infer nn-transformer  b1    h618-wf16           RuntimeError: Inference tensors do not track version counter.  45->47C
+infer nn-transformer  b1    int8dyn-onednn      AttributeError: 'function' object has no attribute 'device'  45->46C
+infer nn-transformer  b1    int8dyn-qnnpack     AttributeError: 'function' object has no attribute 'device'  45->47C
+infer nn-transformer  b1    int8static-onednn   skipped: static INT8 is tried on convolution models only  45->48C
+infer nn-transformer  b1    int8static-qnnpack  skipped: static INT8 is tried on convolution models only  45->47C
+infer nn-transformer  b1    base-again             110.63 ms  diff 0.0e+00  first 0.1s  peak 264 MB  45->48C
+infer lstm            b1    base                   908.96 ms  diff 0.0e+00  first 1.0s  peak 265 MB  45->49C
+infer lstm            b1    thp                    906.14 ms  diff 0.0e+00  first 1.0s  peak 266 MB  46->49C
+infer lstm            b1    hugetlb                908.87 ms  diff 0.0e+00  first 1.0s  peak 267 MB  46->49C
+infer lstm            b1    keep-heap              909.01 ms  diff 0.0e+00  first 1.0s  peak 266 MB  47->49C
+infer lstm            b1    lru-cache              906.74 ms  diff 0.0e+00  first 1.0s  peak 266 MB  46->49C
+infer lstm            b1    no-onednn              201.06 ms  diff 5.9e-07  first 0.2s  peak 257 MB  46->48C
+infer lstm            b1    channels-last       skipped: no 4-D convolution input  46->48C
+infer lstm            b1    fuse-bn             skipped: no BatchNorm  45->47C
+infer lstm            b1    jit-freeze             832.85 ms  diff 5.6e-07  first 1.1s  peak 280 MB  45->49C
+infer lstm            b1    jit-onednn             826.97 ms  diff 0.0e+00  first 1.2s  peak 279 MB  46->49C
+infer lstm            b1    compile                909.27 ms  diff 0.0e+00  first 5.2s  peak 440 MB  46->48C
+infer lstm            b1    compile-freeze         907.41 ms  diff 0.0e+00  first 4.6s  peak 442 MB  45->48C
+infer lstm            b1    h618                RuntimeError: Inference tensors do not track version counter.  45->48C
+infer lstm            b1    h618-wf16           RuntimeError: Inference tensors do not track version counter.  45->47C
+infer lstm            b1    int8dyn-onednn          79.74 ms  diff 1.4e-02  first 0.1s  peak 300 MB  45->48C
+infer lstm            b1    int8dyn-qnnpack         83.09 ms  diff 7.7e-03  first 0.2s  peak 287 MB  45->48C
+infer lstm            b1    int8static-onednn   skipped: static INT8 is tried on convolution models only  46->47C
+infer lstm            b1    int8static-qnnpack  skipped: static INT8 is tried on convolution models only  45->48C
+infer lstm            b1    base-again             912.48 ms  diff 0.0e+00  first 1.0s  peak 266 MB  45->48C
+infer mlp             b1    base                    43.75 ms  diff 0.0e+00  first 0.1s  peak 298 MB  46->48C
+infer mlp             b1    thp                     44.33 ms  diff 0.0e+00  first 0.1s  peak 298 MB  46->48C
+infer mlp             b1    hugetlb                 46.30 ms  diff 0.0e+00  first 0.1s  peak 295 MB  46->48C
+infer mlp             b1    keep-heap               44.16 ms  diff 0.0e+00  first 0.1s  peak 298 MB  45->48C
+infer mlp             b1    lru-cache               44.18 ms  diff 0.0e+00  first 0.1s  peak 298 MB  45->48C
+infer mlp             b1    no-onednn                8.73 ms  diff 8.7e-07  first 0.0s  peak 269 MB  46->48C
+infer mlp             b1    channels-last       skipped: no 4-D convolution input  46->47C
+infer mlp             b1    fuse-bn             skipped: no BatchNorm  45->47C
+infer mlp             b1    jit-freeze              11.43 ms  diff 6.2e-07  first 0.3s  peak 314 MB  45->48C
+infer mlp             b1    jit-onednn              86.46 ms  diff 0.0e+00  first 0.3s  peak 319 MB  45->47C
+infer mlp             b1    compile             InductorError: CppCompileError: C++ compile error  45->47C
+infer mlp             b1    compile-freeze      InductorError: CppCompileError: C++ compile error  45->47C
+infer mlp             b1    h618                RuntimeError: Inference tensors do not track version counter.  45->47C
+infer mlp             b1    h618-wf16           RuntimeError: Inference tensors do not track version counter.  45->46C
+infer mlp             b1    int8dyn-onednn           5.49 ms  diff 1.6e-02  first 0.1s  peak 339 MB  44->47C
+infer mlp             b1    int8dyn-qnnpack          5.89 ms  diff 8.8e-03  first 0.2s  peak 314 MB  45->47C
+infer mlp             b1    int8static-onednn   skipped: static INT8 is tried on convolution models only  45->47C
+infer mlp             b1    int8static-qnnpack  skipped: static INT8 is tried on convolution models only  45->47C
+infer mlp             b1    base-again              44.37 ms  diff 0.0e+00  first 0.1s  peak 297 MB  45->47C
+infer dlrm            b1    base                     7.00 ms  diff 0.0e+00  first 0.1s  peak 263 MB  45->47C
+infer dlrm            b1    thp                      7.04 ms  diff 0.0e+00  first 0.0s  peak 264 MB  45->47C
+infer dlrm            b1    hugetlb                  6.95 ms  diff 0.0e+00  first 0.0s  peak 265 MB  45->47C
+infer dlrm            b1    keep-heap                6.98 ms  diff 0.0e+00  first 0.0s  peak 264 MB  45->46C
+infer dlrm            b1    lru-cache                7.00 ms  diff 0.0e+00  first 0.0s  peak 264 MB  45->47C
+infer dlrm            b1    no-onednn                3.01 ms  diff 1.3e-07  first 0.0s  peak 259 MB  44->46C
+infer dlrm            b1    channels-last       skipped: no 4-D convolution input  44->47C
+infer dlrm            b1    fuse-bn             skipped: no BatchNorm  44->46C
+infer dlrm            b1    jit-freeze               2.63 ms  diff 7.3e-08  first 0.3s  peak 276 MB  44->47C
+infer dlrm            b1    jit-onednn               4.52 ms  diff 0.0e+00  first 0.3s  peak 280 MB  44->46C
+infer dlrm            b1    compile             InductorError: CppCompileError: C++ compile error  44->47C
+infer dlrm            b1    compile-freeze      InductorError: CppCompileError: C++ compile error  44->47C
+infer dlrm            b1    h618                RuntimeError: Inference tensors do not track version counter.  45->47C
+infer dlrm            b1    h618-wf16           RuntimeError: Inference tensors do not track version counter.  44->46C
+infer dlrm            b1    int8dyn-onednn           4.92 ms  diff 1.2e-02  first 0.0s  peak 291 MB  44->47C
+infer dlrm            b1    int8dyn-qnnpack          4.91 ms  diff 6.2e-03  first 0.0s  peak 290 MB  45->47C
+infer dlrm            b1    int8static-onednn   skipped: static INT8 is tried on convolution models only  45->47C
+infer dlrm            b1    int8static-qnnpack  skipped: static INT8 is tried on convolution models only  45->47C
+infer dlrm            b1    base-again               7.08 ms  diff 0.0e+00  first 0.0s  peak 264 MB  44->46C
+infer vae             b64   base                    70.40 ms  diff 0.0e+00  first 0.1s  peak 259 MB  45->48C
+infer vae             b64   thp                     70.28 ms  diff 0.0e+00  first 0.1s  peak 259 MB  45->47C
+infer vae             b64   hugetlb                 71.97 ms  diff 0.0e+00  first 0.1s  peak 260 MB  45->47C
+infer vae             b64   keep-heap               70.41 ms  diff 0.0e+00  first 0.1s  peak 260 MB  45->47C
+infer vae             b64   lru-cache               70.16 ms  diff 0.0e+00  first 0.1s  peak 259 MB  45->47C
+infer vae             b64   no-onednn               36.21 ms  diff 8.5e-07  first 0.0s  peak 254 MB  45->48C
+infer vae             b64   channels-last       skipped: no 4-D convolution input  45->47C
+infer vae             b64   fuse-bn             skipped: no BatchNorm  44->47C
+infer vae             b64   jit-freeze              35.80 ms  diff 8.5e-07  first 0.1s  peak 281 MB  44->47C
+infer vae             b64   jit-onednn             134.90 ms  diff 0.0e+00  first 0.3s  peak 271 MB  45->47C
+infer vae             b64   compile             InductorError: CppCompileError: C++ compile error  45->46C
+infer vae             b64   compile-freeze      InductorError: CppCompileError: C++ compile error  44->46C
+infer vae             b64   h618                RuntimeError: Inference tensors do not track version counter.  44->46C
+infer vae             b64   h618-wf16           RuntimeError: Inference tensors do not track version counter.  44->46C
+infer vae             b64   int8dyn-onednn          25.74 ms  diff 1.1e-02  first 0.1s  peak 294 MB  44->47C
+infer vae             b64   int8dyn-qnnpack         31.26 ms  diff 6.0e-03  first 0.1s  peak 277 MB  45->47C
+infer vae             b64   int8static-onednn   skipped: static INT8 is tried on convolution models only  45->46C
+infer vae             b64   int8static-qnnpack  skipped: static INT8 is tried on convolution models only  44->45C
+infer vae             b64   base-again              70.61 ms  diff 0.0e+00  first 0.1s  peak 259 MB  44->47C
+train mlp             b64   base                   292.58 ms  diff 0.0e+00  first 0.7s  peak 548 MB  44->46C
+train mlp             b64   thp                    297.46 ms  diff 0.0e+00  first 0.5s  peak 572 MB  45->47C
+train mlp             b64   hugetlb                290.69 ms  diff 0.0e+00  first 0.6s  peak 568 MB  44->47C
+train mlp             b64   keep-heap              292.19 ms  diff 0.0e+00  first 0.4s  peak 571 MB  45->46C
+train mlp             b64   channels-last       skipped: no 4-D convolution input  45->47C
+train mlp             b64   compile             InductorError: CppCompileError: C++ compile error  45->46C
+train mlp             b64   h618                   315.34 ms  diff 0.0e+00  first 1.0s  peak 549 MB  44->47C
+train mlp             b64   h618-fwd               279.71 ms  diff 5.9e-07  first 0.5s  peak 568 MB  44->45C
+train mlp             b64   base-again             294.39 ms  diff 0.0e+00  first 0.8s  peak 571 MB  45->47C
+train cnn             b64   base                   294.82 ms  diff 0.0e+00  first 0.6s  peak 359 MB  45->47C
+train cnn             b64   thp                    294.43 ms  diff 0.0e+00  first 0.3s  peak 359 MB  45->47C
+train cnn             b64   hugetlb                296.65 ms  diff 0.0e+00  first 0.4s  peak 361 MB  45->47C
+train cnn             b64   keep-heap              294.63 ms  diff 0.0e+00  first 0.3s  peak 359 MB  45->47C
+train cnn             b64   channels-last          265.12 ms  diff 6.8e-08  first 0.3s  peak 361 MB  44->47C
+train cnn             b64   compile             InductorError: CppCompileError: C++ compile error  44->45C
+train cnn             b64   h618                   297.34 ms  diff 0.0e+00  first 0.8s  peak 362 MB  44->47C
+train cnn             b64   h618-fwd               300.39 ms  diff 2.2e-07  first 0.3s  peak 359 MB  44->47C
+train cnn             b64   base-again             295.27 ms  diff 0.0e+00  first 0.3s  peak 359 MB  45->47C
+train resnet          b16   base                  1085.52 ms  diff 0.0e+00  first 1.4s  peak 388 MB  45->48C
+train resnet          b16   thp                   1085.52 ms  diff 0.0e+00  first 1.2s  peak 388 MB  45->48C
+train resnet          b16   hugetlb               1088.40 ms  diff 0.0e+00  first 1.2s  peak 387 MB  46->48C
+train resnet          b16   keep-heap             1080.33 ms  diff 0.0e+00  first 1.2s  peak 388 MB  46->49C
+train resnet          b16   channels-last         1119.02 ms  diff 1.4e-06  first 1.2s  peak 390 MB  46->48C
+train resnet          b16   compile             InductorError: CppCompileError: C++ compile error  46->46C
+train resnet          b16   h618                  1081.07 ms  diff 0.0e+00  first 1.6s  peak 393 MB  45->48C
+train resnet          b16   h618-fwd              1107.00 ms  diff 4.5e-07  first 1.2s  peak 389 MB  45->48C
+train resnet          b16   base-again            1083.33 ms  diff 0.0e+00  first 1.3s  peak 388 MB  46->48C
+train lora            b16   base                   253.55 ms  diff 0.0e+00  first 0.3s  peak 413 MB  46->47C
+train lora            b16   thp                    252.39 ms  diff 0.0e+00  first 0.3s  peak 413 MB  45->47C
+train lora            b16   hugetlb                257.20 ms  diff 0.0e+00  first 0.3s  peak 410 MB  45->47C
+train lora            b16   keep-heap              253.14 ms  diff 0.0e+00  first 0.3s  peak 414 MB  45->47C
+train lora            b16   channels-last       skipped: no 4-D convolution input  45->47C
+train lora            b16   compile             InductorError: CppCompileError: C++ compile error  45->47C
+train lora            b16   h618                   229.55 ms  diff 8.2e-07  first 0.7s  peak 434 MB  44->47C
+train lora            b16   h618-fwd               213.76 ms  diff 8.8e-07  first 0.3s  peak 412 MB  44->46C
+train lora            b16   base-again             251.59 ms  diff 0.0e+00  first 0.3s  peak 414 MB  44->47C

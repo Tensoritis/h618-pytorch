@@ -1,0 +1,11 @@
+# Training gradients against a float64 reference, oneDNN on and off; and runtime alternatives (probe/gradcheck.py).
+
+grad mlp     b64  error vs float64:  oneDNN on 3.90e-04   off 4.07e-07   on vs off 3.90e-04
+grad resnet  b4   error vs float64:  oneDNN on 1.04e-06   off 7.98e-07   on vs off 1.24e-06
+grad lora    b4   error vs float64:  oneDNN on 1.35e-06   off 5.33e-07   on vs off 1.48e-06
+grad cnn     b16  error vs float64:  oneDNN on 5.31e-07   off 3.41e-07   on vs off 6.18e-07
+
+Linear 576 -> 2304 (ms), batch 1 and 64
+M=1   oneDNN   6.09   env var set late   6.17   oneDNN off   1.34   torch.addmm   6.01
+M=64  oneDNN  19.09   env var set late  19.08   oneDNN off  10.43   torch.addmm  18.97
+one off+on flip: 5.2 us

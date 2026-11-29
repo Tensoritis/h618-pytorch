@@ -1,0 +1,72 @@
+# Single operations, ms, oneDNN on and off (probe/opbench.py). h618 = float32 kernels through fast_mode().
+
+== Linear: batch M, in K, out N (ms)
+linear M=1    64->64               on     0.35  off     0.04  off is  8.14x  diff 2e-07  h618     0.46
+linear M=4    64->64               on     0.35  off     0.05  off is  6.41x  diff 1e-07  h618     0.45
+linear M=16   64->64               on     0.36  off     0.07  off is  5.22x  diff 1e-07  h618     0.20
+linear M=64   64->64               on     0.38  off     0.13  off is  2.81x  diff 1e-07  h618     0.23
+linear M=256  64->64               on     0.48  off     0.16  off is  3.03x  diff 1e-07  h618     0.34
+linear M=1    256->256             on     0.53  off     0.12  off is  4.29x  diff 3e-07  h618     0.23
+linear M=4    256->256             on     0.54  off     0.24  off is  2.23x  diff 2e-07  h618     0.27
+linear M=16   256->256             on     0.68  off     0.28  off is  2.37x  diff 2e-07  h618     0.33
+linear M=64   256->256             on     1.20  off     0.49  off is  2.47x  diff 2e-07  h618     0.74
+linear M=256  256->256             on     3.47  off     2.05  off is  1.69x  diff 2e-07  h618     2.61
+linear M=1    576->576             on     2.19  off     0.56  off is  3.94x  diff 4e-07  h618     1.11
+linear M=4    576->576             on     2.33  off     1.21  off is  1.93x  diff 4e-07  h618     0.94
+linear M=16   576->576             on     3.06  off     1.84  off is  1.66x  diff 4e-07  h618     1.51
+linear M=64   576->576             on     5.15  off     2.76  off is  1.87x  diff 4e-07  h618     3.30
+linear M=256  576->576             on    16.81  off     8.39  off is  2.00x  diff 4e-07  h618    10.92
+linear M=1    576->2304            on     5.92  off     1.32  off is  4.50x  diff 4e-07  h618     2.60
+linear M=4    576->2304            on     6.35  off     4.10  off is  1.55x  diff 4e-07  h618     2.21
+linear M=16   576->2304            on     8.42  off     6.98  off is  1.21x  diff 4e-07  h618     3.87
+linear M=64   576->2304            on    18.67  off    10.36  off is  1.80x  diff 4e-07  h618    11.88
+linear M=256  576->2304            on    57.51  off    32.50  off is  1.77x  diff 4e-07  h618    44.94
+linear M=1    2048->2048           on    21.33  off     4.00  off is  5.34x  diff 8e-07  h618     5.01
+linear M=4    2048->2048           on    21.72  off    17.28  off is  1.26x  diff 9e-07  h618     5.16
+linear M=16   2048->2048           on    36.32  off    25.37  off is  1.43x  diff 8e-07  h618     9.95
+linear M=64   2048->2048           on    77.31  off    35.21  off is  2.20x  diff 8e-07  h618    33.03
+linear M=256  2048->2048           on   314.31  off   102.33  off is  3.07x  diff 8e-07  h618   131.00
+linear M=1    4096->1024           on    21.36  off     3.99  off is  5.35x  diff 1e-06  h618     4.93
+linear M=4    4096->1024           on    22.49  off    19.21  off is  1.17x  diff 1e-06  h618     4.92
+linear M=16   4096->1024           on    38.20  off    27.09  off is  1.41x  diff 1e-06  h618    10.40
+linear M=64   4096->1024           on    78.36  off    37.12  off is  2.11x  diff 1e-06  h618    34.26
+linear M=256  4096->1024           on   339.34  off   103.71  off is  3.27x  diff 1e-06  h618   124.88
+== matmul of two fresh tensors
+mm 64x64                           on     0.12  off     0.12  off is  1.00x  diff 0e+00
+mm 256x256                         on     1.97  off     1.97  off is  1.00x  diff 0e+00
+mm 576x576                         on    18.93  off    19.52  off is  0.97x  diff 0e+00
+mm 1024x1024                       on    95.18  off    93.94  off is  1.01x  diff 0e+00
+matmul 8x128x64 @ 8x64x128         on     1.31  off     1.30  off is  1.01x  diff 0e+00
+attention row 8x1x64 @ 8x64x512    on     0.61  off     0.61  off is  1.00x  diff 0e+00
+== convolution, contiguous (NCHW) and channels_last (NHWC)
+conv b1 3x3 3->32 224              on    49.18  off    15.17  off is  3.24x  diff 1e-07
+conv b1 3x3 3->32 224 NHWC         on     8.50  off    20.68  off is  0.41x  diff 9e-08
+conv b8 3x3 3->32 224              on   361.55  off   120.44  off is  3.00x  diff 1e-07
+conv b8 3x3 3->32 224 NHWC         on    78.69  off   165.14  off is  0.48x  diff 9e-08
+conv b1 3x3 64->64 56              on    19.81  off    24.25  off is  0.82x  diff 5e-07
+conv b1 3x3 64->64 56 NHWC         on    14.79  off    21.23  off is  0.70x  diff 4e-07
+conv b8 3x3 64->64 56              on   150.81  off   159.60  off is  0.94x  diff 5e-07
+conv b8 3x3 64->64 56 NHWC         on   108.31  off   129.23  off is  0.84x  diff 4e-07
+conv b1 3x3 256->256 14            on    21.91  off    15.71  off is  1.39x  diff 9e-07
+conv b1 3x3 256->256 14 NHWC       on    20.32  off    15.52  off is  1.31x  diff 9e-07
+conv b8 3x3 256->256 14            on   183.45  off   100.66  off is  1.82x  diff 9e-07
+conv b8 3x3 256->256 14 NHWC       on   176.85  off   105.84  off is  1.67x  diff 9e-07
+conv b1 1x1 128->256 28            on     8.65  off     3.22  off is  2.69x  diff 1e-07
+conv b1 1x1 128->256 28 NHWC       on     4.97  off     3.27  off is  1.52x  diff 1e-07
+conv b8 1x1 128->256 28            on    94.31  off    24.86  off is  3.79x  diff 1e-07
+conv b8 1x1 128->256 28 NHWC       on    34.89  off    19.80  off is  1.76x  diff 1e-07
+conv b1 depthwise 3x3 128 56       on    25.29  off    22.14  off is  1.14x  diff 7e-08
+conv b1 depthwise 3x3 128 56 NHWC  on     4.36  off   176.42  off is  0.02x  diff 8e-08
+conv b8 depthwise 3x3 128 56       on   224.46  off   139.94  off is  1.60x  diff 7e-08
+conv b8 depthwise 3x3 128 56 NHWC  on    25.88  off  1337.42  off is  0.02x  diff 8e-08
+conv b1 depthwise 3x3 512 14       on     4.04  off    36.65  off is  0.11x  diff 6e-08
+conv b1 depthwise 3x3 512 14 NHWC  on     2.08  off    62.07  off is  0.03x  diff 8e-08
+conv b8 depthwise 3x3 512 14       on    23.27  off    67.99  off is  0.34x  diff 6e-08
+conv b8 depthwise 3x3 512 14 NHWC  on     8.70  off   364.15  off is  0.02x  diff 8e-08
+conv b1 7x7 3->64 224 s2           on    42.23  off    32.53  off is  1.30x  diff 3e-07
+conv b1 7x7 3->64 224 s2 NHWC      on    19.38  off    26.53  off is  0.73x  diff 1e-07
+conv b8 7x7 3->64 224 s2           on   291.41  off   240.81  off is  1.21x  diff 3e-07
+conv b8 7x7 3->64 224 s2 NHWC      on   143.97  off   182.66  off is  0.79x  diff 1e-07
+== conv1d
+conv1d b1 64ch len 1000            on     3.54  off     2.52  off is  1.40x  diff 3e-07
+conv1d b8 256ch len 128            on    40.63  off    24.46  off is  1.66x  diff 6e-07

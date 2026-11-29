@@ -5,6 +5,9 @@ The H618 is four Cortex-A53 cores (plain Armv8.0: NEON, no dot-product or fp16 a
 moves matmul-shaped work onto a NEON kernel library (csrc/h618_neon.c) with a 12x8
 micro-kernel tuned by measurement on this chip.
 
+    fast = h618_torch.optimize(model.eval(), x)   # start here: tries every option, stock
+    y = fast(x)                                   # PyTorch ones included, and checks them
+
     import h618_torch
     with h618_torch.fast_mode():         # route matmuls to the kernels where they win
         y = model(x)
@@ -20,6 +23,7 @@ Anything the kernels cannot do, or problems where torch measured faster, stays i
 __version__ = "0.1.0"
 
 from . import wcache
+from .auto import Optimized, optimize
 from ._lib import (H618, PRECISIONS, available, build_info, default_ctx, error, library_path)
 from .mode import (FastLinear, FastMode, checkpoint, convert, disable, enable, fast_mode)
 from .ops import (addmm, axpy, baddbmm, bias_add, bmm, calibrate, gelu, gemm, get_precision,
@@ -44,5 +48,5 @@ __all__ = [
     # packed weights (compiled once, reused in-process and from disk)
     "prepack", "set_cache_dir",
     # tools
-    "compare", "profile",
+    "optimize", "Optimized", "compare", "profile",
 ]

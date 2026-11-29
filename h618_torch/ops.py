@@ -236,8 +236,10 @@ def calibrate(verbose=False):
         return MIN_MACS if MIN_MACS is not None else 0
     _calibrating = True
     try:
-        # the probes' torch side must be stock torch even inside fast_mode()
-        with torch._C.DisableTorchFunction(), torch.no_grad():
+        # the probes' torch side must be stock torch even inside fast_mode(); calibration runs
+        # on first use, which may be inside the caller's inference_mode(), and the probe
+        # weights must be ordinary tensors to be cached like a model's
+        with torch._C.DisableTorchFunction(), torch.inference_mode(False), torch.no_grad():
             matmul_macs = _calibrate_matmul(verbose)
             linear_macs = _calibrate_linear(verbose)
         MIN_MACS, LINEAR_MIN_MACS = matmul_macs, linear_macs
@@ -423,6 +425,8 @@ def linear(x, weight, bias=None, act=None, cache_w=None):
     cache_w: name under which weight's packed form is kept (inference loops; see
     h618_torch.wcache). Ignored when the call needs gradients.
     """
+    if cache_w is not None and isinstance(weight, torch.Tensor) and weight.is_inference():
+        cache_w = None                  # no version counter: changes could not be noticed
     if (cache_w is not None and FASTPATH and ENABLED and act in (None, "", "relu")
             and not _needs_grad(x, weight, bias)):
         y = _linear_hit(x, weight, bias, act == "relu", cache_w)

@@ -273,10 +273,15 @@ def ensure(name, tensor, precision=None, transpose_b=False):
     optimizer step. Writes through `.data` (and other writes that bypass autograd) show none
     of these: call clear() or drop(name) after them.
 
+    Inference tensors (created under torch.inference_mode) have no version counter, so a
+    change to one could not be noticed: they are never cached and None is returned.
+
     A hit costs a shape/version comparison. A miss packs - or, with a cache directory set,
     imports the panels another process wrote, which skips the conversion and the scatter.
     """
     from . import ops
+    if tensor.is_inference():
+        return None
     prec = precision or ops.get_precision()
     stored = _stored_dtype(tensor, prec)
     lay = _layout()

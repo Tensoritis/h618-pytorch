@@ -48,3 +48,15 @@ Read `int8_probe` with care: its lead did not survive in the finished feature
 
 `ab_fast.py` and `ab_train.py` set `ops.FASTPATH` and `ops.BACKWARD` in one process. The other
 scripts were run on the code as it was before the short path existed.
+
+## Which PyTorch options help? (run from the repository root)
+
+| File | Question | Run |
+|---|---|---|
+| `sweep.py` | Every option on every model, one process each | `python probe/sweep.py drive out.jsonl . infer mlp:1 resnet:16` |
+| `opbench.py` | Single operations with oneDNN on and off | `python probe/opbench.py .` |
+| `gradcheck.py` | Are training gradients right with oneDNN off? | `python probe/gradcheck.py .` |
+| `optimize_models.py` | What `optimize()` picks on each model, re-timed | `python probe/optimize_models.py mlp:1 lstm:1` |
+
+For `sweep.py`, set `SWEEP_OPTIONS=base,no-onednn,...` to choose the options; `a+b` combines two.
+Use `train` in place of `infer` for training steps.

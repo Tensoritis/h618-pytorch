@@ -1,0 +1,200 @@
+# optimize() on every inference model (probe/optimize_models.py). SUMMARY lines time the winner again, alternating with default PyTorch.
+
+candidate                                      ms  vs stock      diff  status
+onednn-off                                   3.57     1.66x   1.4e-06  ok
+onednn-conv-only                             3.78     1.57x   1.4e-06  ok
+jit-freeze+onednn-off                        4.01     1.48x   1.3e-06  ok
+channels-last+onednn-conv-only               4.01     1.48x   1.4e-06  ok
+jit-freeze                                   4.02     1.47x   1.3e-06  ok
+channels-last+jit-freeze                     4.08     1.45x   1.3e-06  ok
+channels-last+jit-freeze+onednn-off          4.08     1.45x   1.3e-06  ok
+kernels+onednn-off                           4.52     1.31x   1.4e-06  ok
+jit-onednn                                   4.61     1.28x   1.3e-06  ok
+channels-last+jit-onednn                     4.75     1.24x   1.3e-06  ok
+kernels                                      5.85     1.01x   1.3e-06  ok
+stock                                        5.92     1.00x   0.0e+00  ok
+channels-last                                6.13     0.97x   8.4e-07  ok
+chosen: onednn-off (1.66x stock)
+the same without this module: torch.backends.mkldnn.enabled = False
+SUMMARY cnn             b1   f32  stock     6.08 ms  optimized     3.86 ms   1.57x  diff 1.4e-06  onednn-off  (search 18 s, peak 291 MB)
+candidate                                      ms  vs stock      diff  status
+channels-last+jit-onednn                    13.37     1.99x   5.0e-07  ok
+jit-onednn                                  13.37     1.99x   4.8e-07  ok
+jit-freeze                                  17.43     1.53x   5.0e-07  ok
+jit-freeze+onednn-off                       17.47     1.52x   5.0e-07  ok
+channels-last+jit-freeze                    17.57     1.52x   5.0e-07  ok
+channels-last+jit-freeze+onednn-off         17.72     1.50x   5.0e-07  ok
+onednn-off                                  23.45     1.14x   5.3e-07  ok
+channels-last                               24.06     1.11x   2.1e-07  ok
+channels-last+onednn-conv-only              24.56     1.08x   5.2e-07  ok
+stock                                       26.63     1.00x   0.0e+00  ok
+onednn-conv-only                            27.03     0.99x   5.2e-07  ok
+kernels+onednn-off                          28.27     0.94x   5.3e-07  ok
+kernels                                     31.48     0.85x   0.0e+00  ok
+chosen: channels-last+jit-onednn (1.99x stock)
+input shapes that were not verified run as: onednn-off
+SUMMARY resnet          b1   f32  stock    26.84 ms  optimized    14.00 ms   1.92x  diff 2.8e-07  channels-last+jit-onednn  (search 22 s, peak 342 MB)
+candidate                                      ms  vs stock      diff  status
+channels-last+jit-onednn                   153.12     1.58x   4.1e-07  ok
+jit-onednn                                 154.42     1.57x   4.1e-07  ok
+jit-freeze                                 162.68     1.49x   4.1e-07  ok
+channels-last+jit-freeze+onednn-off        164.40     1.47x   4.1e-07  ok
+jit-freeze+onednn-off                      165.04     1.47x   4.1e-07  ok
+channels-last+jit-freeze                   166.12     1.46x   4.1e-07  ok
+channels-last                              190.49     1.27x   1.1e-07  ok
+channels-last+onednn-conv-only             198.94     1.22x   4.1e-07  ok
+stock                                      241.96     1.00x   0.0e+00  ok
+onednn-conv-only                           243.96     0.99x   4.0e-07  ok
+kernels                                    247.30     0.98x   0.0e+00  ok
+onednn-off                                 273.53     0.88x   5.2e-07  ok
+kernels+onednn-off                         291.17     0.83x   5.2e-07  ok
+chosen: channels-last+jit-onednn (1.58x stock)
+input shapes that were not verified run as: channels-last
+SUMMARY resnet          b16  f32  stock   246.39 ms  optimized   153.29 ms   1.61x  diff 3.5e-07  channels-last+jit-onednn  (search 40 s, peak 375 MB)
+candidate                                      ms  vs stock      diff  status
+jit-onednn                                 132.48     2.80x   7.3e-11  ok
+channels-last+jit-onednn                   133.28     2.78x   7.3e-11  ok
+jit-freeze+onednn-off                      153.42     2.41x   7.3e-11  ok
+jit-freeze                                 155.00     2.39x   7.3e-11  ok
+channels-last+jit-freeze+onednn-off        157.25     2.36x   7.3e-11  ok
+channels-last+jit-freeze                   159.36     2.32x   7.3e-11  ok
+channels-last+onednn-conv-only             198.98     1.86x   7.3e-11  ok
+channels-last                              205.11     1.81x   0.0e+00  ok
+onednn-conv-only                           364.53     1.02x   7.3e-11  ok
+stock                                      370.46     1.00x   0.0e+00  ok
+kernels                                    397.14     0.93x   7.3e-11  ok
+onednn-off                                 413.87     0.90x   7.3e-11  ok
+kernels+onednn-off                         457.23     0.81x   7.3e-11  ok
+chosen: jit-onednn (2.80x stock)
+input shapes that were not verified run as: channels-last+onednn-conv-only
+SUMMARY mobilenet       b1   f32  stock   383.90 ms  optimized   133.77 ms   2.87x  diff 7.3e-11  jit-onednn  (search 52 s, peak 529 MB)
+candidate                                      ms  vs stock      diff  status
+jit-freeze                                 220.10     1.51x   1.0e-06  ok
+onednn-off                                 220.47     1.51x   1.2e-06  ok
+channels-last+jit-freeze                   220.52     1.51x   1.0e-06  ok
+jit-freeze+onednn-off                      222.20     1.49x   1.1e-06  ok
+channels-last+onednn-conv-only             222.93     1.49x   1.1e-06  ok
+channels-last+jit-freeze+onednn-off        223.04     1.49x   1.1e-06  ok
+onednn-conv-only                           227.58     1.46x   1.1e-06  ok
+kernels+onednn-off                         247.40     1.34x   1.2e-06  ok
+kernels                                    276.72     1.20x   1.2e-06  ok
+channels-last                              322.96     1.03x   0.0e+00  ok
+stock                                      331.99     1.00x   0.0e+00  ok
+channels-last+jit-onednn                   522.34     0.64x   1.1e-06  ok
+jit-onednn                                 545.42     0.61x   1.1e-06  ok
+chosen: jit-freeze (1.51x stock)
+input shapes that were not verified run as: onednn-off
+SUMMARY vit             b1   f32  stock   332.15 ms  optimized   223.35 ms   1.49x  diff 1.0e-06  jit-freeze  (search 61 s, peak 615 MB)
+candidate                                      ms  vs stock      diff  status
+onednn-off                                  95.02     3.37x   5.6e-07  ok
+jit-freeze                                 100.65     3.18x   0.0e+00  ok
+jit-freeze+onednn-off                      109.82     2.92x   0.0e+00  ok
+kernels+onednn-off                         117.17     2.73x   5.5e-07  ok
+jit-onednn                                 123.04     2.60x   1.8e-06  ok
+kernels                                    240.04     1.33x   5.5e-07  ok
+stock                                      320.36     1.00x   0.0e+00  ok
+chosen: onednn-off (3.37x stock)
+the same without this module: torch.backends.mkldnn.enabled = False
+SUMMARY llm-decode      b1   f32  stock   340.92 ms  optimized    96.80 ms   3.52x  diff 5.6e-07  onednn-off  (search 160 s, peak 752 MB)
+candidate                                      ms  vs stock      diff  status
+jit-freeze                                 570.49     2.68x   5.6e-07  ok
+onednn-off                                 594.23     2.57x   5.8e-07  ok
+jit-freeze+onednn-off                      617.19     2.48x   5.6e-07  ok
+kernels+onednn-off                         645.81     2.37x   5.8e-07  ok
+jit-onednn                                 799.38     1.91x   1.8e-06  ok
+kernels                                    805.49     1.90x   5.9e-07  ok
+stock                                     1528.19     1.00x   0.0e+00  ok
+chosen: jit-freeze (2.68x stock)
+input shapes that were not verified run as: onednn-off
+SUMMARY llm-prefill     b1   f32  stock  1001.45 ms  optimized   574.05 ms   1.74x  diff 5.6e-07  jit-freeze  (search 256 s, peak 774 MB)
+candidate                                      ms  vs stock      diff  status
+onednn-off                                 193.92     1.69x   6.2e-07  ok
+jit-freeze+onednn-off                      195.67     1.68x   7.0e-07  ok
+jit-freeze                                 198.60     1.65x   5.6e-07  ok
+kernels+onednn-off                         208.39     1.58x   6.2e-07  ok
+kernels                                    247.88     1.33x   8.2e-07  ok
+stock                                      328.44     1.00x   0.0e+00  ok
+jit-onednn                                 808.55     0.41x   5.8e-07  ok
+chosen: onednn-off (1.69x stock)
+the same without this module: torch.backends.mkldnn.enabled = False
+SUMMARY encoder         b1   f32  stock   333.08 ms  optimized   196.72 ms   1.69x  diff 6.2e-07  onednn-off  (search 35 s, peak 525 MB)
+candidate                                      ms  vs stock      diff  status
+jit-freeze+onednn-off                       59.76     1.84x   2.4e-07  ok
+onednn-off                                  64.30     1.71x   2.4e-07  ok
+kernels+onednn-off                          80.77     1.36x   2.5e-07  ok
+kernels                                     99.60     1.11x   2.4e-07  ok
+jit-freeze                                 106.75     1.03x   0.0e+00  ok
+jit-onednn                                 107.05     1.03x   0.0e+00  ok
+stock                                      110.22     1.00x   0.0e+00  ok
+chosen: jit-freeze+onednn-off (1.84x stock)
+input shapes that were not verified run as: onednn-off
+the same without this module: torch.backends.mkldnn.enabled = False
+SUMMARY nn-transformer  b1   f32  stock   109.69 ms  optimized    60.82 ms   1.80x  diff 2.4e-07  jit-freeze+onednn-off  (search 17 s, peak 289 MB)
+candidate                                      ms  vs stock      diff  status
+jit-freeze+onednn-off                      209.07     4.26x   6.5e-07  ok
+onednn-off                                 210.39     4.24x   6.2e-07  ok
+kernels+onednn-off                         211.89     4.21x   6.2e-07  ok
+jit-freeze                                 791.15     1.13x   5.7e-07  ok
+stock                                      891.43     1.00x   0.0e+00  ok
+jit-onednn                                 950.38     0.94x   5.7e-07  ok
+kernels                                    957.96     0.93x   5.4e-07  ok
+chosen: jit-freeze+onednn-off (4.26x stock)
+input shapes that were not verified run as: onednn-off
+the same without this module: torch.backends.mkldnn.enabled = False
+SUMMARY lstm            b1   f32  stock   950.64 ms  optimized   210.82 ms   4.51x  diff 6.4e-07  jit-freeze+onednn-off  (search 54 s, peak 294 MB)
+candidate                                      ms  vs stock      diff  status
+onednn-off                                   8.65     4.84x   8.7e-07  ok
+kernels+onednn-off                          10.27     4.07x   8.7e-07  ok
+jit-freeze+onednn-off                       11.33     3.69x   8.3e-07  ok
+jit-freeze                                  11.36     3.68x   8.3e-07  ok
+kernels                                     13.03     3.21x   9.6e-07  ok
+stock                                       41.82     1.00x   0.0e+00  ok
+jit-onednn                                  88.88     0.47x   7.7e-07  ok
+chosen: onednn-off (4.84x stock)
+the same without this module: torch.backends.mkldnn.enabled = False
+SUMMARY mlp             b1   f32  stock    43.81 ms  optimized     9.11 ms   4.81x  diff 8.7e-07  onednn-off  (search 13 s, peak 455 MB)
+candidate                                      ms  vs stock      diff  status
+kernels                                     70.43     2.01x   7.3e-07  ok
+onednn-off                                  71.11     2.00x   8.2e-07  ok
+jit-freeze                                  72.04     1.97x   8.3e-07  ok
+jit-freeze+onednn-off                       72.16     1.97x   8.3e-07  ok
+kernels+onednn-off                          72.81     1.95x   8.2e-07  ok
+stock                                      141.88     1.00x   0.0e+00  ok
+jit-onednn                                1347.26     0.11x   8.3e-07  ok
+chosen: kernels (2.01x stock)
+SUMMARY mlp             b64  f32  stock   140.99 ms  optimized    70.55 ms   2.00x  diff 7.3e-07  kernels  (search 29 s, peak 449 MB)
+candidate                                      ms  vs stock      diff  status
+jit-freeze+onednn-off                        1.69     4.29x   7.3e-08  ok
+jit-freeze                                   2.53     2.86x   7.3e-08  ok
+onednn-off                                   3.08     2.35x   7.1e-07  ok
+jit-onednn                                   4.44     1.63x   7.3e-08  ok
+kernels+onednn-off                           4.98     1.45x   7.1e-07  ok
+stock                                        7.23     1.00x   0.0e+00  ok
+kernels                                      9.22     0.78x   8.0e-07  ok
+chosen: jit-freeze+onednn-off (4.29x stock)
+input shapes that were not verified run as: onednn-off
+the same without this module: torch.backends.mkldnn.enabled = False
+SUMMARY dlrm            b1   f32  stock     7.64 ms  optimized     2.11 ms   3.62x  diff 7.3e-08  jit-freeze+onednn-off  (search 11 s, peak 295 MB)
+candidate                                      ms  vs stock      diff  status
+jit-freeze+onednn-off                        6.28     4.72x   4.1e-07  ok
+onednn-off                                   8.22     3.61x   4.1e-07  ok
+kernels+onednn-off                          10.94     2.71x   4.1e-07  ok
+jit-freeze                                  24.42     1.21x   4.1e-07  ok
+stock                                       29.62     1.00x   0.0e+00  ok
+kernels                                     30.53     0.97x   3.0e-07  ok
+jit-onednn                                  32.60     0.91x   4.0e-07  ok
+chosen: jit-freeze+onednn-off (4.72x stock)
+input shapes that were not verified run as: onednn-off
+the same without this module: torch.backends.mkldnn.enabled = False
+SUMMARY dlrm            b64  f32  stock    29.96 ms  optimized     6.67 ms   4.49x  diff 3.8e-07  jit-freeze+onednn-off  (search 13 s, peak 298 MB)
+candidate                                      ms  vs stock      diff  status
+jit-freeze                                  35.74     2.01x   8.5e-07  ok
+jit-freeze+onednn-off                       35.96     2.00x   8.5e-07  ok
+onednn-off                                  36.30     1.98x   8.5e-07  ok
+kernels+onednn-off                          42.69     1.68x   8.5e-07  ok
+kernels                                     43.39     1.65x   8.8e-07  ok
+stock                                       71.75     1.00x   0.0e+00  ok
+jit-onednn                                 141.46     0.51x   8.5e-07  ok
+chosen: jit-freeze (2.01x stock)
+input shapes that were not verified run as: onednn-off
+SUMMARY vae             b64  f32  stock    69.52 ms  optimized    36.49 ms   1.91x  diff 8.5e-07  jit-freeze  (search 15 s, peak 333 MB)

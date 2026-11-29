@@ -1,0 +1,361 @@
+# tests/test_inference_mode.py before and after the fix, then the other tests.
+
+=== h618 BEFORE the fix
+first call of the process, under inference_mode (calibration happens here)
+  FAIL fast_mode  (RuntimeError: Inference tensors do not track version counter.)
+  FAIL second call  (RuntimeError: Inference tensors do not track version counter.)
+calibration again, forced from inside inference_mode
+  FAIL fast_mode  (RuntimeError: Inference tensors do not track version counter.)
+weights that are inference tensors
+  FAIL a model built inside inference_mode  (RuntimeError: Inference tensors do not track version counter.)
+  FAIL ops.linear, a weight made in inference_mode  (RuntimeError: Inference tensors do not track version counter.)
+  FAIL the same weight changed in place  (RuntimeError: Inference tensors do not track version counter.)
+  FAIL ops.gemm with cache_b  (RuntimeError: Inference tensors do not track version counter.)
+  FAIL ops.gemm after another change  (RuntimeError: Inference tensors do not track version counter.)
+  ok   never cached  (err 0.0e+00)
+normal weights under inference_mode still use the cache
+  ok   second call  (err 6.3e-07)
+  ok   took the short path  (err 0.0e+00)
+  ok   after an in-place change  (err 6.6e-07)
+other entry points
+  ok   convert()  (err 6.6e-07)
+  ok   ops.matmul  (err 3.0e-07)
+  FAIL F.linear in fast_mode, input and weight both new  (RuntimeError: Inference tensors do not track version counter.)
+
+6/15 checks passed
+=== h618 test_inference_mode wf16=0
+first call of the process, under inference_mode (calibration happens here)
+  ok   fast_mode  (err 6.3e-07)
+  ok   second call  (err 6.3e-07)
+calibration again, forced from inside inference_mode
+  ok   fast_mode  (err 6.3e-07)
+weights that are inference tensors
+  ok   a model built inside inference_mode  (err 1.7e-07)
+  ok   ops.linear, a weight made in inference_mode  (err 0.0e+00)
+  ok   the same weight changed in place  (err 0.0e+00)
+  ok   ops.gemm with cache_b  (err 0.0e+00)
+  ok   ops.gemm after another change  (err 0.0e+00)
+  ok   never cached  (err 0.0e+00)
+normal weights under inference_mode still use the cache
+  ok   second call  (err 6.3e-07)
+  ok   took the short path  (err 0.0e+00)
+  ok   after an in-place change  (err 6.6e-07)
+other entry points
+  ok   convert()  (err 6.6e-07)
+  ok   ops.matmul  (err 3.0e-07)
+  ok   F.linear in fast_mode, input and weight both new  (err 2.0e-08)
+
+15/15 checks passed
+=== h618 test_inference_mode wf16=1
+first call of the process, under inference_mode (calibration happens here)
+  ok   fast_mode  (err 3.4e-04)
+  ok   second call  (err 3.4e-04)
+calibration again, forced from inside inference_mode
+  ok   fast_mode  (err 3.4e-04)
+weights that are inference tensors
+  ok   a model built inside inference_mode  (err 1.7e-07)
+  ok   ops.linear, a weight made in inference_mode  (err 0.0e+00)
+  ok   the same weight changed in place  (err 0.0e+00)
+  ok   ops.gemm with cache_b  (err 0.0e+00)
+  ok   ops.gemm after another change  (err 0.0e+00)
+  ok   never cached  (err 0.0e+00)
+normal weights under inference_mode still use the cache
+  ok   second call  (err 3.4e-04)
+  ok   took the short path  (err 0.0e+00)
+  ok   after an in-place change  (err 2.8e-04)
+other entry points
+  ok   convert()  (err 2.8e-04)
+  ok   ops.matmul  (err 3.0e-07)
+  ok   F.linear in fast_mode, input and weight both new  (err 2.0e-08)
+
+15/15 checks passed
+=== h618 test_grad wf16=0
+matmul family, both operands trainable
+  ok   a @ b, 2-D  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   torch.mm  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   matmul, 3-D @ 2-D  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   matmul, batched  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   bmm  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   addmm  (output, grads: 0.0e+00 0.0e+00 0.0e+00 0.0e+00)
+  ok   baddbmm  (output, grads: 0.0e+00 0.0e+00 0.0e+00 0.0e+00)
+  ok   vector @ matrix  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   matrix @ vector  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+only one operand trainable
+  ok   a @ b, a trains  (output, grads: 0.0e+00 0.0e+00)
+  ok   a @ b, b trains  (output, grads: 0.0e+00 0.0e+00)
+linear and activations (custom autograd ops)
+  ok   F.linear + bias  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   F.linear, 3-D input  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   F.linear then silu  (output, grads: 1.5e-08 1.0e-08 1.2e-08)
+  ok   F.linear then tanh gelu  (output, grads: 7.3e-08 1.1e-08 1.5e-08)
+  ok   LoRA-style x @ A @ B  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+direct calls into ops
+  ok   ops.gemm  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   ops.matmul  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   ops.bmm  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+Linear training, both backward implementations
+  ok   backward on torch: F.linear + bias  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   backward on torch: 3-D input  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   backward on torch: two layers  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   backward on kernels: F.linear + bias  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   backward on kernels: 3-D input  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   backward on kernels: two layers  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+the forward pass of Linear training still runs on the kernels
+  ok   one kernel call for one training forward  (1)
+
+26/26 checks passed
+=== h618 test_grad wf16=1
+matmul family, both operands trainable
+  ok   a @ b, 2-D  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   torch.mm  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   matmul, 3-D @ 2-D  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   matmul, batched  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   bmm  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   addmm  (output, grads: 0.0e+00 0.0e+00 0.0e+00 0.0e+00)
+  ok   baddbmm  (output, grads: 0.0e+00 0.0e+00 0.0e+00 0.0e+00)
+  ok   vector @ matrix  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   matrix @ vector  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+only one operand trainable
+  ok   a @ b, a trains  (output, grads: 0.0e+00 0.0e+00)
+  ok   a @ b, b trains  (output, grads: 0.0e+00 0.0e+00)
+linear and activations (custom autograd ops)
+  ok   F.linear + bias  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   F.linear, 3-D input  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   F.linear then silu  (output, grads: 1.5e-08 1.0e-08 1.2e-08)
+  ok   F.linear then tanh gelu  (output, grads: 7.3e-08 1.1e-08 1.5e-08)
+  ok   LoRA-style x @ A @ B  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+direct calls into ops
+  ok   ops.gemm  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   ops.matmul  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   ops.bmm  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+Linear training, both backward implementations
+  ok   backward on torch: F.linear + bias  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   backward on torch: 3-D input  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   backward on torch: two layers  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   backward on kernels: F.linear + bias  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   backward on kernels: 3-D input  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   backward on kernels: two layers  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+the forward pass of Linear training still runs on the kernels
+  ok   one kernel call for one training forward  (1)
+
+26/26 checks passed
+=== h618 test_fastpath wf16=0
+shapes and options
+  ok   first call packs on the general path  (err 2.2e-07, short path False)
+  ok   second call takes the short path  (err 2.2e-07, short path True)
+  ok   bias  (err 2.3e-07, short path True)
+  ok   fused relu  (err 2.4e-07, short path True)
+  ok   batch of 7  (err 1.3e-07, short path True)
+  ok   3-D input  (err 1.6e-07, short path True)
+  ok   1-D input  (err 2.0e-07, short path True)
+  ok   strided input falls through  (err 0.0e+00, short path False)
+  ok   float64 bias falls through  (err 2.3e-07, short path True)
+  ok   bitwise equal to the general path
+things that must invalidate the packed weight
+  ok   in-place change of the weight  (err 2.1e-07, short path False)
+  ok     and the short path again after repacking  (err 2.1e-07, short path True)
+  ok   another tensor under the same name  (err 2.2e-07, short path False)
+  ok   same object, new shape  (err 2.0e-07, short path False)
+  ok   after wcache.drop  (err 2.1e-07, short path False)
+  ok   after wcache.clear  (err 2.1e-07, short path False)
+  ok   library dropped the entry behind our back  (err 2.1e-07, short path False)
+  ok     and recovered  (err 2.1e-07, short path True)
+  ok   after set_tiles changed the layout  (err 2.1e-07, short path False)
+  ok     (the layout really changed)  (kc 256 -> 128)
+  ok   after restoring the tiles  (err 2.1e-07, short path False)
+global switches
+  ok   precision changed to f16  (err 2.8e-04, short path False)
+  ok     short path in f16  (err 2.2e-04, short path True)
+  ok   precision back to f32  (err 2.1e-07, short path False)
+  ok   library disabled  (err 0.0e+00, short path False)
+  ok   below the size threshold  (err 0.0e+00, short path False)
+a trainable weight in inference, then in training
+  ok   Parameter under no_grad  (err 2.1e-07, short path True)
+  ok   with grad enabled the call stays differentiable
+optimizer steps must not leave a stale packed weight
+  ok   inference after SGD default  (err 1.8e-07)
+  ok   inference after SGD {'foreach': False}  (err 1.8e-07)
+  ok   inference after SGD {'foreach': True}  (err 1.8e-07)
+  ok   inference after SGD {'fused': True}  (err 1.7e-07)
+  ok   inference after AdamW default  (err 1.8e-07)
+  ok   inference after AdamW {'foreach': False}  (err 2.0e-07)
+  ok   inference after AdamW {'foreach': True}  (err 1.9e-07)
+  ok   inference after AdamW {'fused': True}  (err 1.9e-07)
+on-disk cache: a changed weight must not keep or reload old panels
+  ok   pack and write  (err 1.8e-07, short path False)
+  ok   changed weight  (err 1.8e-07, short path False)
+  ok   original values again (imported from disk)  (err 1.8e-07, short path False)
+  ok   changed while dropped  (err 1.9e-07, short path False)
+stale entries: still tracked, and never saved to disk
+  ok   save() skips a weight changed since packing
+  ok   save() skips an invalidated weight
+  ok   an invalidated entry is still listed
+  ok   and repacks on next use  (err 3.0e-07, short path False)
+  ok   a current weight is saved
+  ok   drop() then frees it in the library
+
+46/46 checks passed
+=== h618 test_fastpath wf16=1
+shapes and options
+  ok   first call packs on the general path  (err 2.0e-04, short path False)
+  ok   second call takes the short path  (err 2.0e-04, short path True)
+  ok   bias  (err 2.0e-04, short path True)
+  ok   fused relu  (err 2.3e-04, short path True)
+  ok   batch of 7  (err 2.0e-04, short path True)
+  ok   3-D input  (err 2.1e-04, short path True)
+  ok   1-D input  (err 2.0e-04, short path True)
+  ok   strided input falls through  (err 2.1e-04, short path False)
+  ok   float64 bias falls through  (err 2.0e-04, short path True)
+  ok   bitwise equal to the general path
+things that must invalidate the packed weight
+  ok   in-place change of the weight  (err 2.2e-04, short path False)
+  ok     and the short path again after repacking  (err 2.2e-04, short path True)
+  ok   another tensor under the same name  (err 2.2e-04, short path False)
+  ok   same object, new shape  (err 2.0e-04, short path False)
+  ok   after wcache.drop  (err 2.2e-04, short path False)
+  ok   after wcache.clear  (err 2.2e-04, short path False)
+  ok   library dropped the entry behind our back  (err 2.2e-04, short path False)
+  ok     and recovered  (err 2.2e-04, short path True)
+  ok   after set_tiles changed the layout  (err 2.2e-04, short path False)
+  ok     (the layout really changed)  (kc 256 -> 128)
+  ok   after restoring the tiles  (err 2.2e-04, short path False)
+global switches
+  ok   precision changed to f16  (err 2.8e-04, short path False)
+  ok     short path in f16  (err 2.2e-04, short path True)
+  ok   precision back to f32  (err 2.2e-04, short path False)
+  ok   library disabled  (err 0.0e+00, short path False)
+  ok   below the size threshold  (err 0.0e+00, short path False)
+a trainable weight in inference, then in training
+  ok   Parameter under no_grad  (err 2.2e-04, short path True)
+  ok   with grad enabled the call stays differentiable
+optimizer steps must not leave a stale packed weight
+  ok   inference after SGD default  (err 3.2e-05)
+  ok   inference after SGD {'foreach': False}  (err 3.4e-05)
+  ok   inference after SGD {'foreach': True}  (err 4.0e-05)
+  ok   inference after SGD {'fused': True}  (err 3.6e-05)
+  ok   inference after AdamW default  (err 2.6e-05)
+  ok   inference after AdamW {'foreach': False}  (err 2.2e-05)
+  ok   inference after AdamW {'foreach': True}  (err 2.5e-05)
+  ok   inference after AdamW {'fused': True}  (err 2.7e-05)
+on-disk cache: a changed weight must not keep or reload old panels
+  ok   pack and write  (err 1.8e-04, short path False)
+  ok   changed weight  (err 1.8e-04, short path False)
+  ok   original values again (imported from disk)  (err 1.8e-04, short path False)
+  ok   changed while dropped  (err 2.3e-04, short path False)
+stale entries: still tracked, and never saved to disk
+  ok   save() skips a weight changed since packing
+  ok   save() skips an invalidated weight
+  ok   an invalidated entry is still listed
+  ok   and repacks on next use  (err 2.4e-04, short path False)
+  ok   a current weight is saved
+  ok   drop() then frees it in the library
+
+46/46 checks passed
+=== h618 test_wcache wf16=0
+layout
+  ok   tile configuration reported  (kc=256 nr=8)
+  ok   padded size  (163840 floats)
+in-process
+  ok   panels exported
+  ok   second call reuses the panels
+  ok   a copy packs separately and agrees
+disk round trip
+  ok   first call packs and writes
+  ok   one blob on disk  (/tmp/h618wc-npwscv1h)
+  ok   second call imports
+  ok   the blob is mapped, not copied  (1)
+  ok   import is bitwise identical to packing
+identity
+  ok   new weights are not served from the old blob
+  ok   ...and the new blob is reused
+  ok   another stamp does not match the blobs
+  ok   strict mode packs and writes
+damaged blobs
+  ok   truncated blob is ignored
+  ok   mismatched header is ignored
+  ok   missing blob is packed again
+precisions
+  ok   the f16 blob follows the panel format  (panels=f32 163840 of 163840 slots)
+  ok   export returns exactly the panel size  (163840 vs 163840)
+  ok   one blob per precision  ({'pack': 8, 'import': 5, 'write': 6, 'miss': 6, 'refused': 0})
+  ok   the f16 blob is not used for f32
+  ok   f16 result matches what was packed
+  ok   f32 import is bitwise the earlier result
+  ok   f16 stays close to f32  (max relative diff 3.03e-04)
+prepack
+  ok   prepack packs the model and writes the blobs  ({'dir': '/tmp/h618wc-npwscv1h', 'entries': 2, 'saved': 2, 'seconds': 0.022} files=2 ['e186cd6bf1fc0e674c33f33fd0d386c7.wpack', '16f33683ad2845fe3a9d2332852336f0.wpack'])
+  ok   the next forward adopts the prepacked blobs  ({'pack': 10, 'import': 9, 'write': 8, 'miss': 8, 'refused': 0})
+bookkeeping
+  ok   clear unmaps the adopted blobs  (0)
+  ok   names are listed  (['q', 'r'])
+  ok   drop removes one name
+  ok   clear empties memory but keeps the blobs
+  ok   disk cache off
+  ok   clearing again is harmless
+
+32/32 checks passed
+=== h618 test_wcache wf16=1
+layout
+  ok   tile configuration reported  (kc=256 nr=8)
+  ok   padded size  (163840 floats)
+in-process
+  ok   panels exported
+  ok   second call reuses the panels
+  ok   a copy packs separately and agrees
+disk round trip
+  ok   first call packs and writes
+  ok   one blob on disk  (/tmp/h618wc-rpex_tc3)
+  ok   second call imports
+  ok   the blob is mapped, not copied  (1)
+  ok   import is bitwise identical to packing
+identity
+  ok   new weights are not served from the old blob
+  ok   ...and the new blob is reused
+  ok   another stamp does not match the blobs
+  ok   strict mode packs and writes
+damaged blobs
+  ok   truncated blob is ignored
+  ok   mismatched header is ignored
+  ok   missing blob is packed again
+precisions
+  ok   the f16 blob follows the panel format  (panels=f16 81920 of 163840 slots)
+  ok   export returns exactly the panel size  (81920 vs 81920)
+  ok   one blob per precision  ({'pack': 8, 'import': 5, 'write': 6, 'miss': 6, 'refused': 0})
+  ok   the f16 blob is not used for f32
+  ok   f16 result matches what was packed
+  ok   f32 import is bitwise the earlier result
+  ok   f16 stays close to f32  (max relative diff 1.76e-04)
+prepack
+  ok   prepack packs the model and writes the blobs  ({'dir': '/tmp/h618wc-rpex_tc3', 'entries': 2, 'saved': 2, 'seconds': 0.024} files=2 ['e186cd6bf1fc0e674c33f33fd0d386c7.wpack', '16f33683ad2845fe3a9d2332852336f0.wpack'])
+  ok   the next forward adopts the prepacked blobs  ({'pack': 10, 'import': 9, 'write': 8, 'miss': 8, 'refused': 0})
+bookkeeping
+  ok   clear unmaps the adopted blobs  (0)
+  ok   names are listed  (['q', 'r'])
+  ok   drop removes one name
+  ok   clear empties memory but keeps the blobs
+  ok   disk cache off
+  ok   clearing again is harmless
+
+32/32 checks passed
+=== h618 test_xproc wf16=0
+fresh processes
+  ok   first process packs and writes a blob  ({'pack': 1, 'import': 0, 'write': 1, 'miss': 1, 'refused': 0})
+  ok   second process adopts it  ({'pack': 0, 'import': 1, 'write': 0, 'miss': 0, 'refused': 0})
+  ok   ...and maps it instead of copying
+  ok   adopting reproduces the numbers  (-440.021057)
+  ok   another stamp packs its own  ({'pack': 1, 'import': 0, 'write': 1, 'miss': 1, 'refused': 0})
+  ok   the first stamp still adopts
+  ok   every process agrees
+
+7/7 checks passed
+=== h618 test_xproc wf16=1
+fresh processes
+  ok   first process packs and writes a blob  ({'pack': 1, 'import': 0, 'write': 1, 'miss': 1, 'refused': 0})
+  ok   second process adopts it  ({'pack': 0, 'import': 1, 'write': 0, 'miss': 0, 'refused': 0})
+  ok   ...and maps it instead of copying
+  ok   adopting reproduces the numbers  (-439.748108)
+  ok   another stamp packs its own  ({'pack': 1, 'import': 0, 'write': 1, 'miss': 1, 'refused': 0})
+  ok   the first stamp still adopts
+  ok   every process agrees
+
+7/7 checks passed
