@@ -125,6 +125,8 @@ class FastMode(TorchFunctionMode):
         a, b = args[0], args[1]
         if not self.matmul or not ops._usable(a, b) or a.numel() == 0 or b.numel() == 0:
             return None
+        if ops._needs_grad(a, b):
+            return None                     # training: only torch's matmul records gradients
         if a.dim() < 2 or b.dim() < 2:
             return None
         if not _big_enough(a.numel() * b.shape[-1]):      # M * K * N
@@ -135,6 +137,8 @@ class FastMode(TorchFunctionMode):
         a, b = args[0], args[1]
         if not self.matmul or not ops._usable(a, b) or a.dim() != 3 or b.dim() != 3:
             return None
+        if ops._needs_grad(a, b):
+            return None
         if not _big_enough(a.shape[0] * a.shape[1] * a.shape[2] * b.shape[2]):
             return None
         return ops.bmm(a, b)
@@ -144,6 +148,8 @@ class FastMode(TorchFunctionMode):
             return None
         a, b = args[1], args[2]
         if not ops._usable(a, b) or a.dim() != 2 or b.dim() != 2:
+            return None
+        if ops._needs_grad(args[0], a, b):
             return None
         if not _big_enough(a.shape[0] * b.shape[1] * a.shape[1]):
             return None
@@ -156,6 +162,8 @@ class FastMode(TorchFunctionMode):
             return None
         a, b = args[1], args[2]
         if not ops._usable(a, b) or a.dim() != 3 or b.dim() != 3:
+            return None
+        if ops._needs_grad(args[0], a, b):
             return None
         if not _big_enough(a.shape[0] * a.shape[1] * a.shape[2] * b.shape[2]):
             return None

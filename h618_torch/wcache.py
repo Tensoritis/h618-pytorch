@@ -269,6 +269,10 @@ def ensure(name, tensor, precision=None, transpose_b=False):
     """Pack `tensor` under `name` if the cached copy is stale; returns the cache key, or None
     when the weight does not fit the cache budget (the caller then runs uncached).
 
+    A change is noticed through the tensor's version counter, a different tensor object, or an
+    optimizer step. Writes through `.data` (and other writes that bypass autograd) show none
+    of these: call clear() or drop(name) after them.
+
     A hit costs a shape/version comparison. A miss packs - or, with a cache directory set,
     imports the panels another process wrote, which skips the conversion and the scatter.
     """
@@ -295,8 +299,14 @@ def ensure(name, tensor, precision=None, transpose_b=False):
     N, K = (b.shape[0], b.shape[1]) if transpose_b else (b.shape[1], b.shape[0])
     code = _lib.PRECISIONS[ops._DT_PREC.get(b.dtype, "f32")]
     ctx = _lib.default_ctx()
+    # Nothing here proves that panels already stored under this key are current, and the
+    # library's pack/import calls keep them whenever the shape matches. Forget them first,
+    # or a changed weight would go on being multiplied with its old values.
+    ctx.wcache_drop(key)
+    _release_map(key)
     pp = ctx.panel_prec(code)                    # f16 panels only on an FP16 FML build
-    meta = {"nk": (N, K), "code": code, "tb": bool(transpose_b), "stored": stored, "pp": pp}
+    meta = {"nk": (N, K), "code": code, "tb": bool(transpose_b), "stored": stored, "pp": pp,
+            "prec": prec}
     digest = _sample_digest(b, STRICT) if _dir else None
     if _dir:
         got = _read_blob(_dir, digest, N, K, code, transpose_b, lay, pp)
@@ -398,8 +408,8 @@ def save():
     saved = 0
     for _name, ent in items:
         t = ent["ref"]()
-        if t is None:
-            continue
+        if t is None or t._version != ent["ver"]:
+            continue                  # gone, or changed since packing: the panels are old
         m = ent["meta"]
         b = t if t.is_contiguous() else t.contiguous()
         if m["stored"] is not t.dtype:
@@ -445,6 +455,34 @@ def pack(name, tensor, precision=None, transpose_b=False):
     with _lock:
         _entries.pop(name, None)
     return ensure(name, tensor, precision, transpose_b)
+
+
+def invalidate(tensors):
+    """Mark the cached copies of these weights stale: the next use repacks them.
+
+    The entries stay listed, so drop(), clear() and the clean-up of deleted models still
+    find the memory the library holds for them.
+    """
+    ids = {id(t) for t in tensors}
+    with _lock:
+        for ent in _entries.values():
+            if id(ent["ref"]()) in ids:
+                ent["ver"] = None                     # matches no version counter
+
+
+def _after_optimizer_step(optimizer, _args, _kwargs):
+    if _entries:
+        invalidate(p for group in optimizer.param_groups for p in group["params"])
+
+
+# A hit is recognised by the tensor's version counter, and fused optimizers update their
+# parameters without moving it. So every optimizer step also says which weights it touched.
+try:
+    from torch.optim.optimizer import register_optimizer_step_post_hook
+except ImportError:                               # torch < 2.2
+    register_optimizer_step_post_hook = None
+if register_optimizer_step_post_hook is not None:
+    register_optimizer_step_post_hook(_after_optimizer_step)
 
 
 def drop(name):

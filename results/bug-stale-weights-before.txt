@@ -1,0 +1,47 @@
+# tests/test_fastpath.py with the gradient fix and the short path, before the stale-weight fix. The
+# failures with 'short path False' are the general path, which main already had, serving old weights.
+
+=== test_fastpath wf16=0
+shapes and options
+  ok   first call packs on the general path  (err 2.2e-07, short path False)
+  ok   second call takes the short path  (err 2.2e-07, short path True)
+  ok   bias  (err 2.3e-07, short path True)
+  ok   fused relu  (err 2.4e-07, short path True)
+  ok   batch of 7  (err 1.3e-07, short path True)
+  ok   3-D input  (err 1.6e-07, short path True)
+  ok   1-D input  (err 2.0e-07, short path True)
+  ok   strided input falls through  (err 0.0e+00, short path False)
+  ok   float64 bias falls through  (err 2.3e-07, short path True)
+  ok   bitwise equal to the general path
+things that must invalidate the packed weight
+  FAIL in-place change of the weight  (err 2.9e-01, short path False)
+  FAIL   and the short path again after repacking  (err 2.9e-01, short path True)
+  FAIL another tensor under the same name  (err 1.6e+00, short path False)
+  ok   same object, new shape  (err 2.0e-07, short path False)
+  ok   after wcache.drop  (err 2.1e-07, short path False)
+  ok   after wcache.clear  (err 2.1e-07, short path False)
+  ok   library dropped the entry behind our back  (err 2.1e-07, short path False)
+  ok     and recovered  (err 2.1e-07, short path True)
+  ok   after set_tiles changed the layout  (err 2.1e-07, short path False)
+  ok     (the layout really changed)  (kc 256 -> 128)
+  ok   after restoring the tiles  (err 2.1e-07, short path False)
+global switches
+  ok   precision changed to f16  (err 2.8e-04, short path False)
+  ok     short path in f16  (err 2.2e-04, short path True)
+  ok   precision back to f32  (err 2.1e-07, short path False)
+  ok   library disabled  (err 0.0e+00, short path False)
+  ok   below the size threshold  (err 0.0e+00, short path False)
+a trainable weight in inference, then in training
+  ok   Parameter under no_grad  (err 2.1e-07, short path True)
+  ok   with grad enabled the call stays differentiable
+optimizer steps must not leave a stale packed weight
+  FAIL inference after SGD default  (err 9.9e-01)
+  FAIL inference after SGD {'foreach': False}  (err 1.0e+00)
+  FAIL inference after SGD {'foreach': True}  (err 1.0e+00)
+  FAIL inference after SGD {'fused': True}  (err 1.0e+00)
+  FAIL inference after AdamW default  (err 9.9e-01)
+  FAIL inference after AdamW {'foreach': False}  (err 9.9e-01)
+  FAIL inference after AdamW {'foreach': True}  (err 9.8e-01)
+  FAIL inference after AdamW {'fused': True}  (err 9.8e-01)
+
+25/36 checks passed

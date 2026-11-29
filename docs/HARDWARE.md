@@ -186,7 +186,9 @@ benchmark (`results/thread-diag.txt`, `results/models-int8.txt`).
 
 ## Ideas not yet tried
 
-- **Why Python calls are slower than C calls** for one-row multiplies (see above). Per-thread
-  CPU placement and the CPU frequency during short calls are worth checking first.
-- **Training.** Backward-pass kernels, optimizer steps and thread sharing with PyTorch.
+- **Why the C kernel itself runs slower when Python code runs between calls** (up to about
+  170 us per call on a 576-wide float32 layer). The rest of the Python delay is explained
+  (README, "Python call overhead"). Measuring cache misses would test the cache explanation.
+- **Training.** Faster backward kernels: they reached only 0.25x to 0.76x of PyTorch.
+  Choosing the kernels for the forward pass automatically.
 - **A newer Mesa** with OpenCL or Vulkan on the GPU.

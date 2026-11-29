@@ -18,7 +18,7 @@ import time
 import torch
 import torch.nn.functional as F
 
-from . import _lib
+from . import _lib, wcache
 
 MIN_MACS = int(os.environ["H618_MIN_MACS"]) if os.environ.get("H618_MIN_MACS") else None
 # Linear layers in inference keep their packed weight, and compare with torch very differently
@@ -31,6 +31,13 @@ _precision = os.environ.get("H618_PRECISION", "f32")
 if _precision not in _lib.PRECISIONS:
     _precision = "f32"
 
+# Cached inference Linear calls take a short path through Python (see _linear_hit).
+# H618_FASTPATH=0 sends them through the general one, for A/B measurements.
+FASTPATH = os.environ.get("H618_FASTPATH", "1") not in ("0", "false", "no")
+# Who runs the two matmuls of a Linear layer's backward pass: "torch" or "kernels". torch was
+# faster on every shape measured on the H618 (the kernels reached 0.25x to 0.76x of it).
+BACKWARD = os.environ.get("H618_BACKWARD", "torch")
+
 PRECISIONS = tuple(_lib.PRECISIONS)                       # ("f32", "f16", "bf16")
 _TORCH_DT = {"f32": torch.float32, "f16": torch.float16, "bf16": torch.bfloat16}
 _DT_PREC = {v: k for k, v in _TORCH_DT.items()}
@@ -38,7 +45,7 @@ _SUPPORTED = tuple(_TORCH_DT.values())
 
 _lock = threading.Lock()
 _stats = {"gemm_calls": 0, "gemm_macs": 0, "gemm_time": 0.0, "cpu_calls": 0, "cpu_macs": 0,
-          "cpu_time": 0.0, "eltwise_calls": 0, "eltwise_elems": 0}
+          "cpu_time": 0.0, "eltwise_calls": 0, "eltwise_elems": 0, "linear_hits": 0}
 
 
 def set_precision(name):
@@ -308,6 +315,10 @@ def gemm(a, b, bias=None, relu=False, out=None, accumulate=False, transpose_b=Fa
     cache_b: name under which B's packed form is cached (see h618_torch.wcache), for
     inference loops that reuse the same weight matrix.
     """
+    # The kernels write through a raw pointer, which autograd cannot see: a result from them
+    # would silently carry no gradient. torch handles every call that needs one.
+    if _needs_grad(a, b, bias, out):
+        return _cpu_gemm(a, b, bias, relu, out, accumulate, transpose_b)
     if not (_usable(a, b) and a.dim() == 2 and b.dim() == 2 and a.numel() and b.numel()):
         return _cpu_gemm(a, b, bias, relu, out, accumulate, transpose_b)
     M, K = a.shape
@@ -348,6 +359,51 @@ def matmul2d(a, b):
     return gemm(a, b).to(_out_dtype(a, b))
 
 
+def _linear_hit(x, weight, bias, relu, name):
+    """A float32 Linear call whose weight is already packed, with only the checks needed to
+    be safe. Returns None for anything else, and the general path then handles it (including
+    packing). On the H618 the general path's bookkeeping costs several hundred microseconds
+    per call, which is most of a small layer.
+    """
+    ent = wcache._entries.get(name)
+    if ent is None or ent["ref"]() is not weight or ent["ver"] != weight._version:
+        return None
+    meta, shape_w = ent["meta"], ent["sig"][0]
+    if (meta["prec"] != _precision or not meta["tb"] or weight.shape != shape_w
+            or weight.dtype is not ent["sig"][1]):
+        return None
+    if (not isinstance(x, torch.Tensor) or x.dtype is not torch.float32 or not x.is_cpu
+            or not x.is_contiguous()):
+        return None
+    shape = x.shape
+    N, K = shape_w
+    if not shape or shape[-1] != K:
+        return None
+    M = x.numel() // K
+    if not M or M * N * K < threshold(linear=True):
+        return None
+    bptr = None
+    if bias is not None:
+        if (bias.dtype is not torch.float32 or not bias.is_cpu or bias.shape != (N,)
+                or not bias.is_contiguous()):
+            return None
+        bptr = bias.data_ptr()
+    t0 = time.perf_counter()
+    y = torch.empty(*shape[:-1], N, dtype=torch.float32)
+    ctx = _lib.default_ctx()
+    with ctx.lock:
+        rc = ctx.lib.h618_wcache_gemm(ctx.ctx, ent["key"], M, N, K, x.data_ptr(), K, 0,
+                                      y.data_ptr(), N, 0, 0, bptr, 1 if relu else 0)
+    if rc != 0:                      # e.g. the library dropped the entry: ensure() repacks it
+        return None
+    with _lock:
+        _stats["gemm_calls"] += 1
+        _stats["linear_hits"] += 1
+        _stats["gemm_macs"] += M * N * K
+        _stats["gemm_time"] += time.perf_counter() - t0
+    return y
+
+
 def _linear_impl(x, weight, bias, act, cache_w=None):
     """(y, pre): the activation runs on the kernel; `pre` is the pre-activation for
     silu/gelu (needed by backward) and empty when it is not (relu is fused into the GEMM)."""
@@ -367,6 +423,11 @@ def linear(x, weight, bias=None, act=None, cache_w=None):
     cache_w: name under which weight's packed form is kept (inference loops; see
     h618_torch.wcache). Ignored when the call needs gradients.
     """
+    if (cache_w is not None and FASTPATH and ENABLED and act in (None, "", "relu")
+            and not _needs_grad(x, weight, bias)):
+        y = _linear_hit(x, weight, bias, act == "relu", cache_w)
+        if y is not None:
+            return y
     ok = (_usable(x, weight) and x.numel() and x.shape[-1] == weight.shape[1]
           and (bias is None or (_usable(bias) and bias.numel() == weight.shape[0])))
     if not ok:
@@ -385,7 +446,7 @@ def _empty():
 
 def bmm(a, b):
     """Batched matmul for 3-D operands; loops over the batch on the kernel library."""
-    if not (_usable(a, b) and a.dim() == 3 and b.dim() == 3 and a.shape[0] == b.shape[0]):
+    if _needs_grad(a, b) or not (_usable(a, b) and a.dim() == 3 and b.dim() == 3 and a.shape[0] == b.shape[0]):
         return torch.bmm(a, b)
     B, M, K = a.shape
     if b.shape[1] != K:
@@ -398,7 +459,9 @@ def bmm(a, b):
 
 
 def matmul(a, b):
-    """torch.matmul with the matmul-shaped work on the kernel library."""
+    """torch.matmul with the matmul-shaped work on the kernel library (torch under autograd)."""
+    if _needs_grad(a, b):
+        return torch.matmul(a, b)
     if not _usable(a, b):
         return a @ b
     if a.dim() == 2 and b.dim() == 2:
@@ -650,6 +713,12 @@ if _HAS_CUSTOM_OP:
             y = x.new_empty((*x.shape[:-1], weight.shape[0]), dtype=torch.float32)
             return y, y
 
+        def _backward_mm(a, b):
+            if BACKWARD == "torch":
+                with torch._C.DisableTorchFunction():       # also under fast_mode()
+                    return a @ b.to(a.dtype)
+            return gemm(_contig(a), b)
+
         def _lin_setup(ctx, inputs, output):
             x, weight, bias, act, _cache = inputs
             ctx.act = act
@@ -670,8 +739,11 @@ if _HAS_CUSTOM_OP:
             need = ctx.needs_input_grad
             x2 = _contig(x).reshape(-1, x.shape[-1])
             gz2 = _contig(gz).reshape(-1, gz.shape[-1])
-            gx = gemm(gz2, weight).reshape(x.shape).to(x.dtype) if need[0] else None
-            gw = gemm(gz2.t().contiguous(), x2).to(weight.dtype) if need[1] else None
+            gx = gw = None
+            if need[0]:
+                gx = _backward_mm(gz2, weight).reshape(x.shape).to(x.dtype)
+            if need[1]:
+                gw = _backward_mm(gz2.t(), x2).to(weight.dtype)
             gb = gz2.sum(0).to(bias.dtype) if (need[2] and bias.numel()) else None
             return gx, gw, gb, None, None
 

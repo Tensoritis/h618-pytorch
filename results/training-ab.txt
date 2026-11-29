@@ -1,0 +1,16 @@
+# probe/ab_train.py: one SGD step. all-kernels / fwd-kernels bwd-torch force the size threshold to
+# 16384. mlp and lora: 5 rounds. vae and dlrm: 5 rounds. encoder: 3 rounds. The first run also had an
+# 'auto bwd-kernels' variant (auto sends the backward matmuls to torch either way).
+
+calibrated thresholds: matmul 4611686018427387904, linear 65536
+one SGD training step, ms (median of 5 rotating rounds); grad = first-step gradient difference from torch
+mlp b64: torch 321.2 (1.00x) grad 0.0e+00 | all-kernels 386.5 (0.83x) grad 6.9e-07 | fwd-kernels bwd-torch 285.5 (1.12x) grad 5.8e-07 | auto bwd-kernels 317.9 (1.01x) grad 0.0e+00 | auto bwd-torch 323.6 (0.99x) grad 0.0e+00 | 48C
+lora b16: torch 245.1 (1.00x) grad 0.0e+00 | all-kernels 271.1 (0.90x) grad 9.2e-07 | fwd-kernels bwd-torch 224.1 (1.09x) grad 8.3e-07 | auto bwd-kernels 235.8 (1.04x) grad 8.0e-07 | auto bwd-torch 234.0 (1.05x) grad 8.0e-07 | 50C
+
+calibrated thresholds: matmul 4611686018427387904, linear 65536
+one SGD training step, ms (median of rotating rounds); grad = first-step gradient difference from torch
+vae b64: torch 165.3 (1.00x) grad 0.0e+00 | all-kernels 225.2 (0.73x) grad 1.7e-07 | fwd-kernels bwd-torch 171.9 (0.96x) grad 1.6e-07 | auto bwd-torch 188.2 (0.88x) grad 1.2e-07 | 50C
+dlrm b256: torch 192.2 (1.00x) grad 0.0e+00 | all-kernels 210.4 (0.91x) grad 2.4e-07 | fwd-kernels bwd-torch 205.8 (0.93x) grad 1.3e-07 | auto bwd-torch 195.2 (0.98x) grad 0.0e+00 | 49C
+calibrated thresholds: matmul 4611686018427387904, linear 65536
+one SGD training step, ms (median of rotating rounds); grad = first-step gradient difference from torch
+encoder b8: torch 6397.9 (1.00x) grad 0.0e+00 | all-kernels 6544.4 (0.98x) grad 8.2e-07 | fwd-kernels bwd-torch 5392.2 (1.19x) grad 5.6e-07 | auto bwd-torch 6325.5 (1.01x) grad 0.0e+00 | 51C

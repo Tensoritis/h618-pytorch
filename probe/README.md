@@ -34,3 +34,17 @@ gcc -O2 -pthread -I../csrc -o gpu_probe gpu_probe.c ../csrc/libh618_neon.so -ldl
 
 Read `int8_probe` with care: its lead did not survive in the finished feature
 ([HARDWARE.md](../docs/HARDWARE.md#fp16-weights-and-int8)).
+
+## Python delay and training measurements
+
+| File | Question | Run from the repository root |
+|---|---|---|
+| `delay_c.c`, `delay_py.py`, `delay_run.sh` | Is one call slower from Python than from C? | `sh probe/delay_run.sh <delay_c binary> <python> probe/delay_py.py` |
+| `isolate.py` | What slows the wrapped call? One thing added at a time | `PYTHONPATH=. python probe/isolate.py` |
+| `profile_wrap.py` | The cost of each piece of the Python wrapper | `PYTHONPATH=. python probe/profile_wrap.py` |
+| `train_probe.py` | Optimizers, step phases, and the training matmuls | `PYTHONPATH=. python probe/train_probe.py` |
+| `ab_fast.py` | The short path for cached inference, off and on | `PYTHONPATH=. python probe/ab_fast.py .` |
+| `ab_train.py` | Who should run the backward matmuls | `PYTHONPATH=. python probe/ab_train.py .` |
+
+`ab_fast.py` and `ab_train.py` set `ops.FASTPATH` and `ops.BACKWARD` in one process. The other
+scripts were run on the code as it was before the short path existed.

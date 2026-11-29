@@ -1,0 +1,31 @@
+# probe/train_probe.py, before the backward change: optimizer steps in stock torch, the phases of one
+# MLP step, and the three matmuls of a Linear layer in training.
+
+torch 2.15.0+cpu
+== optimizer step alone on the MLP's parameters
+parameters: 7912458
+SGD           default    35.4 ms  foreach=False    33.0 ms  fused=True    32.5 ms  47C
+SGD momentum  default    88.9 ms  foreach=False    87.0 ms  fused=True    56.9 ms  48C
+AdamW         default   251.9 ms  foreach=False   249.7 ms  fused=True    90.1 ms  48C
+reference, one pass over 7912458 floats: copy 14.8 ms  add_ 33.3 ms
+== phases of one MLP training step, batch 64 (SGD)
+torch    forward   125.4 ms  backward   124.9 ms  step    34.8 ms  58C
+kernels  forward   106.5 ms  backward   236.7 ms  step    36.2 ms  56C
+torch    forward   133.0 ms  backward   124.9 ms  step    34.5 ms  59C
+kernels  forward   107.4 ms  backward   234.4 ms  step    36.0 ms  56C
+== the three matmuls of a Linear layer in training (batch B, in I, out O)
+B=64 I=784 O=2048 forward  x @ W^T   torch    22.60 ms  kernels    19.83 ms  speedup 1.14x  diff 1.3e-07  48C
+B=64 I=784 O=2048 backward g @ W     torch    13.21 ms  kernels    21.68 ms  speedup 0.61x  diff 8.2e-07  47C
+B=64 I=784 O=2048 wgrad    g^T @ x   torch    13.74 ms  kernels    23.10 ms  speedup 0.59x  diff 0.0e+00  47C
+B=64 I=2048 O=2048 forward  x @ W^T   torch    66.48 ms  kernels    50.88 ms  speedup 1.31x  diff 2.1e-07  48C
+B=64 I=2048 O=2048 backward g @ W     torch    36.75 ms  kernels    64.97 ms  speedup 0.57x  diff 8.2e-07  47C
+B=64 I=2048 O=2048 wgrad    g^T @ x   torch    31.30 ms  kernels    63.44 ms  speedup 0.49x  diff 0.0e+00  52C
+B=64 I=2048 O=1024 forward  x @ W^T   torch    34.24 ms  kernels    27.39 ms  speedup 1.25x  diff 2.1e-07  48C
+B=64 I=2048 O=1024 backward g @ W     torch    18.66 ms  kernels    33.64 ms  speedup 0.55x  diff 5.8e-07  49C
+B=64 I=2048 O=1024 wgrad    g^T @ x   torch    20.40 ms  kernels    33.26 ms  speedup 0.61x  diff 0.0e+00  48C
+B=16 I=384 O=1536 forward  x @ W^T   torch     4.36 ms  kernels     3.94 ms  speedup 1.11x  diff 1.4e-07  49C
+B=16 I=384 O=1536 backward g @ W     torch     3.46 ms  kernels     4.55 ms  speedup 0.76x  diff 6.4e-07  46C
+B=16 I=384 O=1536 wgrad    g^T @ x   torch     2.60 ms  kernels     5.42 ms  speedup 0.48x  diff 0.0e+00  47C
+B=64 I=2048 O=8 forward  x @ W^T   torch     1.09 ms  kernels     1.11 ms  speedup 0.98x  diff 2.0e-07  48C
+B=64 I=2048 O=8 backward g @ W     torch     0.25 ms  kernels     0.87 ms  speedup 0.29x  diff 0.0e+00  47C
+B=64 I=2048 O=8 wgrad    g^T @ x   torch     0.60 ms  kernels     2.43 ms  speedup 0.25x  diff 0.0e+00  47C

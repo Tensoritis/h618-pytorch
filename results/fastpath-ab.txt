@@ -1,0 +1,46 @@
+# probe/ab_fast.py: the short path for cached Linear inference off (general) and on (short), in one
+# process, order rotated. The second block holds the models that did not fit in the first run's time limit.
+
+=== wf16=0
+calibrated thresholds: matmul 4611686018427387904, linear 65536
+== one cached Linear call through FastLinear, ms
+N=  256  torch   0.639  general   0.449  short   0.189  saved +0.261  47C
+N=  576  torch   2.421  general   1.446  short   1.014  saved +0.431  46C
+N= 1024  torch   5.965  general   2.319  short   1.713  saved +0.606  46C
+N= 2048  torch  21.065  general   5.496  short   5.029  saved +0.467  47C
+== whole models under fast_mode (f32 / wf16 follows H618_OPTS), ms
+llm-decode b1   torch   308.19  general   256.31 (1.20x)  short   238.97 (1.29x)  diff 5.7e-07/5.7e-07  short-path calls/step 56  48C
+mlp      b1   torch    41.95  general    14.12 (2.97x)  short    12.84 (3.27x)  diff 9.3e-07/9.3e-07  short-path calls/step 3  46C
+mlp      b32  torch   100.72  general    42.28 (2.38x)  short    41.36 (2.44x)  diff 7.1e-07/7.1e-07  short-path calls/step 4  47C
+encoder  b1   torch   340.69  general   257.89 (1.32x)  short   243.15 (1.40x)  diff 3.3e-07/3.3e-07  short-path calls/step 24  50C
+encoder  b8   torch  3008.53  general  1829.07 (1.64x)  short  1818.13 (1.65x)  diff 4.2e-07/4.2e-07  short-path calls/step 24  59C
+=== wf16=1
+calibrated thresholds: matmul 4611686018427387904, linear 65536
+== one cached Linear call through FastLinear, ms
+N=  256  torch   0.651  general   0.437  short   0.182  saved +0.254  48C
+N=  576  torch   2.382  general   0.758  short   0.450  saved +0.308  48C
+N= 1024  torch   5.964  general   1.648  short   1.103  saved +0.546  48C
+N= 2048  torch  21.495  general   3.302  short   2.695  saved +0.607  47C
+== whole models under fast_mode (f32 / wf16 follows H618_OPTS), ms
+llm-decode b1   torch   306.97  general   120.11 (2.56x)  short   103.53 (2.97x)  diff 2.5e-04/2.5e-04  short-path calls/step 57  47C
+mlp      b1   torch    48.81  general    10.07 (4.84x)  short     8.80 (5.55x)  diff 2.6e-04/2.6e-04  short-path calls/step 3  46C
+mlp      b32  torch    94.50  general    45.47 (2.08x)  short    45.55 (2.07x)  diff 2.5e-04/2.5e-04  short-path calls/step 4  47C
+encoder  b1   torch   336.63  general   283.59 (1.19x)  short   273.21 (1.23x)  diff 1.3e-04/1.3e-04  short-path calls/step 24  51C
+encoder  b8   torch  3004.56  general  1814.68 (1.66x)  short  1803.80 (1.67x)  diff 1.8e-04/1.8e-04  short-path calls/step 24  59C
+
+=== wf16=0
+calibrated thresholds: matmul 4611686018427387904, linear 65536
+== one cached Linear call through FastLinear, ms
+== whole models under fast_mode (f32 / wf16 follows H618_OPTS), ms
+vit      b1   torch   327.28  general   287.43 (1.14x)  short   271.65 (1.20x)  diff 9.7e-07/9.7e-07  short-path calls/step 49  54C
+vae      b1   torch    23.83  general    14.02 (1.70x)  short    12.08 (1.97x)  diff 8.2e-07/8.2e-07  short-path calls/step 5  49C
+dlrm     b1   torch     7.42  general     9.71 (0.76x)  short     9.26 (0.80x)  diff 1.3e-06/1.3e-06  short-path calls/step 1  48C
+rc=0
+=== wf16=1
+calibrated thresholds: matmul 4611686018427387904, linear 65536
+== one cached Linear call through FastLinear, ms
+== whole models under fast_mode (f32 / wf16 follows H618_OPTS), ms
+vit      b1   torch   328.14  general   296.56 (1.11x)  short   289.82 (1.13x)  diff 6.4e-04/6.4e-04  short-path calls/step 49  51C
+vae      b1   torch    23.59  general    10.75 (2.19x)  short     8.84 (2.67x)  diff 1.2e-04/1.2e-04  short-path calls/step 5  47C
+dlrm     b1   torch     7.34  general     9.36 (0.78x)  short     8.90 (0.82x)  diff 2.6e-04/2.6e-04  short-path calls/step 1  46C
+rc=0

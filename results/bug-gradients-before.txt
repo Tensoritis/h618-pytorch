@@ -1,0 +1,29 @@
+# tests/test_grad.py against the code before the fix. In this first version of the test the ops.gemm
+# and ops.matmul cases used the library as their own reference, so their 'ok' means nothing; the
+# committed test compares them with torch.
+
+matmul family, both operands trainable
+  FAIL a @ b, 2-D  (output, grads: 0.0e+00 1.1e-01 1.5e-01)
+  FAIL torch.mm  (output, grads: 0.0e+00 1.1e-01 1.5e-01)
+  FAIL matmul, 3-D @ 2-D  (output, grads: 0.0e+00 1.1e-01 1.5e-01)
+  FAIL matmul, batched  (output, grads: 0.0e+00 1.1e-01 9.4e-02)
+  FAIL bmm  (output, grads: 0.0e+00 1.1e-01 8.9e-02)
+  FAIL addmm  (output, grads: 0.0e+00 0.0e+00 1.6e-01 1.9e-01)
+  FAIL baddbmm  (output, grads: 0.0e+00 0.0e+00 1.6e-01 1.3e-01)
+  ok   vector @ matrix  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   matrix @ vector  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+only one operand trainable
+  FAIL a @ b, a trains  (output, grads: 0.0e+00 1.1e-01)
+  FAIL a @ b, b trains  (output, grads: 0.0e+00 1.5e-01)
+linear and activations (custom autograd ops)
+  ok   F.linear + bias  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   F.linear, 3-D input  (output, grads: 2.0e-07 4.8e-08 5.9e-08 7.8e-08)
+  ok   F.linear then silu  (output, grads: 1.5e-08 1.0e-08 1.2e-08)
+  ok   F.linear then tanh gelu  (output, grads: 7.3e-08 1.1e-08 1.5e-08)
+  FAIL LoRA-style x @ A @ B  (output, grads: 0.0e+00 4.8e-02 6.1e-02)
+direct calls into ops
+  ok   ops.gemm  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+  ok   ops.matmul  (output, grads: 0.0e+00 0.0e+00 0.0e+00)
+
+8/18 checks passed
+exit=1

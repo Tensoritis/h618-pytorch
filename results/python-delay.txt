@@ -1,0 +1,88 @@
+# Why a cached one-row multiply takes longer from Python than from C (H618, 4 threads).
+# Part 1: probe/delay_run.sh, 2048x2048, C and Python alternated. Part 2: probe/isolate.py, one
+# thing added at a time around the raw call, in shuffled order.
+
+governor=schedutil thp=always [madvise] never
+round=1 prec=f32 who=c0 call_ms=4.267 inside_ms=4.264 temp=52388 freq_khz=480000
+round=1 prec=f32 who=py-notorch raw call_ms=4.386 inside_ms=4.324 temp=52793 freq_khz=936000
+round=1 prec=f32 who=py-torch raw call_ms=4.458 inside_ms=4.398 | ops.gemm call_ms=4.888 | FastLinear call_ms=5.225 temp=48743 freq_khz=480000
+round=1 prec=f32 who=c150 call_ms=4.250 inside_ms=4.248 temp=54089 freq_khz=936000
+round=1 prec=f32 who=c1000 call_ms=4.278 inside_ms=4.275 temp=53279 freq_khz=480000
+round=1 prec=wf16 who=c0 call_ms=2.028 inside_ms=2.025 temp=47204 freq_khz=720000
+round=1 prec=wf16 who=py-notorch raw call_ms=2.127 inside_ms=2.066 temp=47933 freq_khz=480000
+round=1 prec=wf16 who=py-torch raw call_ms=2.124 inside_ms=2.066 | ops.gemm call_ms=2.709 | FastLinear call_ms=3.121 temp=49148 freq_khz=480000
+round=1 prec=wf16 who=c150 call_ms=1.964 inside_ms=1.962 temp=51011 freq_khz=720000
+round=1 prec=wf16 who=c1000 call_ms=2.050 inside_ms=2.047 temp=48176 freq_khz=720000
+round=2 prec=f32 who=c0 call_ms=4.233 inside_ms=4.231 temp=52307 freq_khz=936000
+round=2 prec=f32 who=py-notorch raw call_ms=4.339 inside_ms=4.277 temp=53117 freq_khz=480000
+round=2 prec=f32 who=py-torch raw call_ms=4.362 inside_ms=4.303 | ops.gemm call_ms=4.672 | FastLinear call_ms=5.016 temp=49391 freq_khz=480000
+round=2 prec=f32 who=c150 call_ms=4.200 inside_ms=4.197 temp=54413 freq_khz=720000
+round=2 prec=f32 who=c1000 call_ms=4.203 inside_ms=4.201 temp=54008 freq_khz=936000
+round=2 prec=wf16 who=c0 call_ms=2.028 inside_ms=2.025 temp=48014 freq_khz=480000
+round=2 prec=wf16 who=py-notorch raw call_ms=2.091 inside_ms=2.029 temp=46880 freq_khz=480000
+round=2 prec=wf16 who=py-torch raw call_ms=2.158 inside_ms=2.097 | ops.gemm call_ms=2.759 | FastLinear call_ms=3.099 temp=49391 freq_khz=480000
+round=2 prec=wf16 who=c150 call_ms=1.975 inside_ms=1.972 temp=51497 freq_khz=936000
+round=2 prec=wf16 who=c1000 call_ms=1.979 inside_ms=1.976 temp=48257 freq_khz=480000
+round=3 prec=f32 who=c0 call_ms=4.156 inside_ms=4.153 temp=53684 freq_khz=480000
+round=3 prec=f32 who=py-notorch raw call_ms=4.414 inside_ms=4.350 temp=54008 freq_khz=480000
+round=3 prec=f32 who=py-torch raw call_ms=4.418 inside_ms=4.357 | ops.gemm call_ms=4.794 | FastLinear call_ms=5.171 temp=49634 freq_khz=480000
+round=3 prec=f32 who=c150 call_ms=4.144 inside_ms=4.142 temp=54737 freq_khz=480000
+round=3 prec=f32 who=c1000 call_ms=4.178 inside_ms=4.175 temp=54251 freq_khz=480000
+round=3 prec=wf16 who=c0 call_ms=1.976 inside_ms=1.973 temp=49148 freq_khz=720000
+round=3 prec=wf16 who=py-notorch raw call_ms=2.139 inside_ms=2.080 temp=47852 freq_khz=936000
+round=3 prec=wf16 who=py-torch raw call_ms=2.169 inside_ms=2.106 | ops.gemm call_ms=2.737 | FastLinear call_ms=3.058 temp=49715 freq_khz=1008000
+round=3 prec=wf16 who=c150 call_ms=1.978 inside_ms=1.975 temp=52469 freq_khz=936000
+round=3 prec=wf16 who=c1000 call_ms=2.015 inside_ms=2.013 temp=50525 freq_khz=480000
+delay exit=0
+
+=== float32 576
+576x576, M=1, threads=4, microseconds, median of 5 shuffled rounds, end temp 45C
+  raw, same output buffer            wall=   692.9  c=   663.7  inside=   636.9  outside_c=   29.1
+  raw + new torch.empty output       wall=   797.1  c=   728.6  inside=   700.3  outside_c=   68.5
+  raw + the wrapper's torch ops      wall=   865.5  c=   757.7  inside=   730.9  outside_c=  107.8
+  raw + wcache.ensure                wall=   861.9  c=   738.0  inside=   713.6  outside_c=  123.9
+  raw + 150 us pure python spin      wall=   861.8  c=   679.5  inside=   651.9  outside_c=  182.3
+  raw + 500 us pure python spin      wall=  1220.4  c=   688.2  inside=   659.9  outside_c=  532.2
+  ops.gemm                           wall=  1125.0  c=   845.0  inside=   808.4  outside_c=  280.0
+576x576, M=1, threads=1, microseconds, median of 5 shuffled rounds, end temp 46C
+  raw, same output buffer            wall=   698.6  c=   669.7  inside=   641.5  outside_c=   28.9
+  raw + new torch.empty output       wall=   789.9  c=   724.6  inside=   696.4  outside_c=   65.3
+  raw + the wrapper's torch ops      wall=   870.7  c=   760.8  inside=   733.1  outside_c=  109.9
+  raw + wcache.ensure                wall=   868.9  c=   743.8  inside=   718.6  outside_c=  125.1
+  raw + 150 us pure python spin      wall=   860.5  c=   677.5  inside=   648.8  outside_c=  183.0
+  raw + 500 us pure python spin      wall=  1231.1  c=   697.4  inside=   668.6  outside_c=  533.7
+  ops.gemm                           wall=  1130.1  c=   848.4  inside=   810.4  outside_c=  281.7
+=== float32 2048
+2048x2048, M=1, threads=4, microseconds, median of 5 shuffled rounds, end temp 50C
+  raw, same output buffer            wall=  4537.1  c=  4443.9  inside=  4381.1  outside_c=   93.2
+  raw + new torch.empty output       wall=  4720.6  c=  4518.0  inside=  4449.4  outside_c=  202.6
+  raw + the wrapper's torch ops      wall=  4816.7  c=  4505.5  inside=  4440.1  outside_c=  311.2
+  raw + wcache.ensure                wall=  4795.9  c=  4483.3  inside=  4420.0  outside_c=  312.6
+  raw + 150 us pure python spin      wall=  4701.0  c=  4450.2  inside=  4385.4  outside_c=  250.9
+  raw + 500 us pure python spin      wall=  5044.6  c=  4446.0  inside=  4381.9  outside_c=  598.5
+  ops.gemm                           wall=  5105.6  c=  4540.4  inside=  4445.4  outside_c=  565.3
+2048x2048, M=1, threads=1, microseconds, median of 5 shuffled rounds, end temp 49C
+  raw, same output buffer            wall= 10853.2  c= 10757.4  inside= 10680.3  outside_c=   95.8
+  raw + new torch.empty output       wall= 10993.3  c= 10785.7  inside= 10707.5  outside_c=  207.7
+  raw + the wrapper's torch ops      wall= 11093.3  c= 10780.3  inside= 10703.6  outside_c=  312.9
+  raw + wcache.ensure                wall= 11071.9  c= 10755.9  inside= 10684.0  outside_c=  316.0
+  raw + 150 us pure python spin      wall= 11010.1  c= 10758.6  inside= 10682.4  outside_c=  251.5
+  raw + 500 us pure python spin      wall= 11364.1  c= 10762.9  inside= 10686.7  outside_c=  601.2
+  ops.gemm                           wall= 11403.8  c= 10833.3  inside= 10723.1  outside_c=  570.5
+=== wf16 576
+576x576, M=1, threads=4, microseconds, median of 5 shuffled rounds, end temp 49C
+  raw, same output buffer            wall=   303.6  c=   289.7  inside=   269.9  outside_c=   13.9
+  raw + new torch.empty output       wall=   335.4  c=   298.8  inside=   277.0  outside_c=   36.6
+  raw + the wrapper's torch ops      wall=   384.8  c=   304.0  inside=   282.1  outside_c=   80.8
+  raw + wcache.ensure                wall=   389.4  c=   300.9  inside=   280.3  outside_c=   88.5
+  raw + 150 us pure python spin      wall=   457.9  c=   291.4  inside=   270.6  outside_c=  166.6
+  raw + 500 us pure python spin      wall=   807.6  c=   291.1  inside=   270.6  outside_c=  516.5
+  ops.gemm                           wall=   527.9  c=   326.7  inside=   297.4  outside_c=  201.2
+576x576, M=1, threads=1, microseconds, median of 5 shuffled rounds, end temp 48C
+  raw, same output buffer            wall=   303.9  c=   289.8  inside=   269.6  outside_c=   14.1
+  raw + new torch.empty output       wall=   337.2  c=   300.2  inside=   277.4  outside_c=   37.0
+  raw + the wrapper's torch ops      wall=   386.7  c=   305.8  inside=   283.3  outside_c=   80.9
+  raw + wcache.ensure                wall=   392.1  c=   302.2  inside=   281.3  outside_c=   89.9
+  raw + 150 us pure python spin      wall=   459.8  c=   293.1  inside=   271.7  outside_c=  166.7
+  raw + 500 us pure python spin      wall=   812.4  c=   294.9  inside=   272.7  outside_c=  517.5
+  ops.gemm                           wall=   530.8  c=   327.9  inside=   297.2  outside_c=  202.9
