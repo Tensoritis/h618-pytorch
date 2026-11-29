@@ -1,0 +1,105 @@
+# probe/fused_probe.py, torch 2.15.0+cpu: plain fused=True against the ordinary optimizer in
+# float64. Gradients here are always contiguous. (The loading part of this first run crashed
+# on a mistake in the probe; see load-traps.txt.)
+
+OK  sgd              plain               error default 1.4e-07  fused 1.4e-07
+OK  sgd              scalar+empty        error default 7.0e-08  fused 7.0e-08
+BAD sgd              channels_last       error default 1.4e-07  fused 3.4e-02
+BAD sgd              transposed          error default 1.2e-07  fused 3.3e-02
+BAD sgd              strided             error default 9.7e-08  fused 2.4e-02
+OK  sgd              param-groups        error default 1.3e-07  fused 1.3e-07
+OK  sgd              param-groups +sched error default 1.3e-07  fused 1.3e-07
+OK  sgd-mom          plain               error default 1.3e-07  fused 1.3e-07
+OK  sgd-mom          scalar+empty        error default 1.0e-07  fused 1.0e-07
+BAD sgd-mom          channels_last       error default 1.2e-07  fused 1.1e-01
+BAD sgd-mom          transposed          error default 1.8e-07  fused 1.0e-01
+BAD sgd-mom          strided             error default 1.2e-07  fused 7.4e-02
+OK  sgd-mom          param-groups        error default 1.8e-07  fused 1.8e-07
+OK  sgd-mom          param-groups +sched error default 1.3e-07  fused 1.3e-07
+OK  sgd-nesterov-wd  plain               error default 1.2e-07  fused 1.2e-07
+OK  sgd-nesterov-wd  scalar+empty        error default 1.0e-07  fused 1.0e-07
+BAD sgd-nesterov-wd  channels_last       error default 1.4e-07  fused 1.3e-01
+BAD sgd-nesterov-wd  transposed          error default 1.9e-07  fused 1.3e-01
+BAD sgd-nesterov-wd  strided             error default 1.2e-07  fused 9.1e-02
+OK  sgd-nesterov-wd  param-groups        error default 1.6e-07  fused 1.6e-07
+OK  sgd-nesterov-wd  param-groups +sched error default 1.4e-07  fused 1.4e-07
+OK  sgd-damp-max     plain               error default 1.2e-07  fused 1.2e-07
+OK  sgd-damp-max     scalar+empty        error default 6.4e-08  fused 6.4e-08
+BAD sgd-damp-max     channels_last       error default 1.2e-07  fused 7.4e-02
+BAD sgd-damp-max     transposed          error default 1.2e-07  fused 6.8e-02
+BAD sgd-damp-max     strided             error default 9.6e-08  fused 4.8e-02
+OK  sgd-damp-max     param-groups        error default 1.2e-07  fused 1.2e-07
+OK  sgd-damp-max     param-groups +sched error default 1.6e-07  fused 1.6e-07
+OK  adam             plain               error default 1.1e-07  fused 1.1e-07
+OK  adam             scalar+empty        error default 6.8e-08  fused 6.8e-08
+BAD adam             channels_last       error default 1.0e-07  fused 2.6e-02
+BAD adam             transposed          error default 1.0e-07  fused 2.7e-02
+BAD adam             strided             error default 1.1e-07  fused 2.5e-02
+OK  adam             param-groups        error default 1.8e-07  fused 1.8e-07
+OK  adam             param-groups +sched error default 1.1e-07  fused 1.1e-07
+OK  adam-wd-amsgrad  plain               error default 2.2e-07  fused 2.2e-07
+OK  adam-wd-amsgrad  scalar+empty        error default 5.2e-08  fused 5.2e-08
+BAD adam-wd-amsgrad  channels_last       error default 1.4e-07  fused 2.6e-02
+BAD adam-wd-amsgrad  transposed          error default 1.1e-07  fused 2.8e-02
+BAD adam-wd-amsgrad  strided             error default 8.8e-08  fused 2.5e-02
+OK  adam-wd-amsgrad  param-groups        error default 1.3e-07  fused 1.3e-07
+OK  adam-wd-amsgrad  param-groups +sched error default 1.9e-07  fused 1.9e-07
+OK  adam-max         plain               error default 1.3e-07  fused 1.3e-07
+OK  adam-max         scalar+empty        error default 6.1e-08  fused 6.1e-08
+BAD adam-max         channels_last       error default 1.0e-07  fused 2.6e-02
+BAD adam-max         transposed          error default 1.2e-07  fused 2.7e-02
+BAD adam-max         strided             error default 7.8e-08  fused 2.4e-02
+OK  adam-max         param-groups        error default 1.6e-07  fused 1.6e-07
+OK  adam-max         param-groups +sched error default 1.2e-07  fused 1.2e-07
+OK  adamw            plain               error default 2.1e-07  fused 2.1e-07
+OK  adamw            scalar+empty        error default 1.2e-07  fused 1.2e-07
+BAD adamw            channels_last       error default 1.7e-07  fused 2.7e-02
+BAD adamw            transposed          error default 2.1e-07  fused 2.8e-02
+BAD adamw            strided             error default 1.7e-07  fused 2.5e-02
+OK  adamw            param-groups        error default 3.1e-07  fused 3.1e-07
+OK  adamw            param-groups +sched error default 1.7e-07  fused 1.7e-07
+OK  adamw-amsgrad    plain               error default 2.9e-07  fused 2.9e-07
+OK  adamw-amsgrad    scalar+empty        error default 7.3e-08  fused 7.3e-08
+BAD adamw-amsgrad    channels_last       error default 2.0e-07  fused 2.6e-02
+BAD adamw-amsgrad    transposed          error default 2.6e-07  fused 2.8e-02
+BAD adamw-amsgrad    strided             error default 3.7e-07  fused 2.5e-02
+OK  adamw-amsgrad    param-groups        error default 3.6e-07  fused 3.6e-07
+OK  adamw-amsgrad    param-groups +sched error default 2.0e-07  fused 2.0e-07
+OK  adagrad          plain               error default 1.6e-07  fused 1.6e-07
+OK  adagrad          scalar+empty        error default 5.0e-08  fused 5.0e-08
+BAD adagrad          channels_last       error default 1.9e-07  fused 1.8e-02
+BAD adagrad          transposed          error default 1.7e-07  fused 2.1e-02
+BAD adagrad          strided             error default 9.9e-08  fused 1.5e-02
+OK  adagrad          param-groups        error default 1.1e-07  fused 1.1e-07
+OK  adagrad          param-groups +sched error default 1.8e-07  fused 1.8e-07
+--- other dtypes, sparse, and which optimizers take fused= on CPU
+dtype torch.float64    sgd-mom  fused vs default 0.0e+00
+dtype torch.float64    adamw    fused vs default 5.4e-17
+dtype torch.bfloat16   sgd-mom  fused vs default 3.8e-03
+dtype torch.bfloat16   adamw    fused vs default 1.9e-02
+dtype torch.float16    sgd-mom  fused vs default 4.7e-04
+dtype torch.float16    adamw    fused vs default nan
+dtype torch.complex64  sgd-mom  RuntimeError: `fused=True` requires all the params to be floating point Tensors of supported devices: ['mps', 'cuda', 'xpu', 'hpu', 'c
+dtype torch.complex64  adamw    RuntimeError: `fused=True` requires all the params to be floating point Tensors of supported devices: ['mps', 'cuda', 'xpu', 'hpu', 'c
+fused= accepted by SGD
+fused= accepted by Adam
+fused= accepted by AdamW
+fused= accepted by Adagrad
+fused= refused by RMSprop: TypeError: RMSprop.__init__() got an unexpected keyword argument 'fused'
+fused= refused by NAdam: TypeError: NAdam.__init__() got an unexpected keyword argument 'fused'
+fused= refused by RAdam: TypeError: RAdam.__init__() got an unexpected keyword argument 'fused'
+fused= refused by Adamax: TypeError: Adamax.__init__() got an unexpected keyword argument 'fused'
+fused= refused by Adadelta: TypeError: Adadelta.__init__() got an unexpected keyword argument 'fused'
+fused= refused by ASGD: TypeError: ASGD.__init__() got an unexpected keyword argument 'fused'
+fused= refused by Muon: TypeError: Muon.__init__() got an unexpected keyword argument 'fused'
+sparse grad with fused SGD: RuntimeError: `_fused_sgd` does not support sparse gradients
+--- switching an existing optimizer, and checkpoints
+switch sgd-mom  after 0 steps: diff 1.3e-09  step state ['NoneType:']
+switch sgd-mom  after 3 steps: diff 1.3e-09  step state ['NoneType:']
+load a default sgd-mom checkpoint into a fused one -> fused=None
+switch adamw    after 0 steps: diff 5.3e-08  step state ['Tensor:torch.float32']
+switch adamw    after 3 steps: diff 5.3e-08  step state ['Tensor:torch.float32']
+load a default adamw checkpoint into a fused one -> fused=None
+switch adagrad  after 0 steps: diff 0.0e+00  step state ['Tensor:torch.float32']
+switch adagrad  after 3 steps: diff 0.0e+00  step state ['Tensor:torch.float32']
+load a default adagrad checkpoint into a fused one -> fused=None

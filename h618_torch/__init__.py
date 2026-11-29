@@ -12,6 +12,9 @@ micro-kernel tuned by measurement on this chip.
     with h618_torch.fast_mode():         # route matmuls to the kernels where they win
         y = model(x)
 
+    opt = h618_torch.fuse_optimizer(opt) # training: PyTorch's fused step, only when safe
+    model = h618_torch.load_model(Model, "model.pt")   # load without a second copy in RAM
+
     h618_torch.convert(model)            # or: swap nn.Linear for FastLinear, once
     h618_torch.compare(model, x, y)      # is it worth it for this model? which precision?
     python -m h618_torch doctor          # check the setup
@@ -25,11 +28,13 @@ __version__ = "0.1.0"
 from . import wcache
 from .auto import Optimized, optimize
 from ._lib import (H618, PRECISIONS, available, build_info, default_ctx, error, library_path)
+from .loading import load_model, save_checkpoint
 from .mode import (FastLinear, FastMode, checkpoint, convert, disable, enable, fast_mode)
 from .ops import (addmm, axpy, baddbmm, bias_add, bmm, calibrate, gelu, gemm, get_precision,
                   is_enabled, layernorm, linear, matmul, matmul2d, mm_raw, relu, release,
                   rmsnorm, set_enabled, set_precision, set_threads, silu, softmax, stats,
                   threshold)
+from .optim import fuse_optimizer, fused_stats, unfuse_optimizer
 from .tools import compare, profile
 from .wcache import prepack, set_dir as set_cache_dir
 
@@ -49,4 +54,6 @@ __all__ = [
     "prepack", "set_cache_dir",
     # tools
     "optimize", "Optimized", "compare", "profile",
+    # training and loading
+    "fuse_optimizer", "unfuse_optimizer", "fused_stats", "load_model", "save_checkpoint",
 ]

@@ -1,0 +1,5 @@
+# probe/more_probe.py denormal. Times in ms.
+
+DENORMAL {"when": "never", "supported": null, "mul_normal": 8.267, "add_normal": 7.586, "matmul_normal": 2.15, "sum_normal": 3.793, "mul_denormal": 8.302, "add_denormal": 7.565, "matmul_denormal": 2.188, "sum_denormal": 3.782, "adam_normal": 62.1, "adam_denormal": 58.75}
+DENORMAL {"when": "before", "supported": true, "mul_normal": 8.612, "add_normal": 7.705, "matmul_normal": 2.159, "sum_normal": 3.834, "mul_denormal": 8.323, "add_denormal": 7.567, "matmul_denormal": 2.198, "sum_denormal": 3.822, "adam_normal": 61.6, "adam_denormal": 58.71}
+DENORMAL {"when": "after", "supported": true, "mul_normal": 8.245, "add_normal": 7.637, "matmul_normal": 2.164, "sum_normal": 3.798, "mul_denormal": 8.488, "add_denormal": 7.589, "matmul_denormal": 2.181, "sum_denormal": 3.811, "adam_normal": 62.48, "adam_denormal": 59.32}

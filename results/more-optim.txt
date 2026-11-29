@@ -1,0 +1,15 @@
+# Optimizer step alone, ten steps compared then timed (probe/more_probe.py optim).
+# The diff column uses matching layouts only; see fused-layout.txt for the others.
+
+OPTIM 3-large (12.6M)   SGD+momentum     default   141.37 ms (diff 0e+00) | foreach   142.46 ms (diff 0e+00) | fused    98.49 ms (diff 0e+00)
+OPTIM 3-large (12.6M)   SGD+momentum+wd  default   201.49 ms (diff 0e+00) | foreach   197.24 ms (diff 0e+00) | fused    98.13 ms (diff 0e+00)
+OPTIM 3-large (12.6M)   Adam             default   325.16 ms (diff 0e+00) | foreach   358.18 ms (diff 0e+00) | fused   159.03 ms (diff 2e-07)
+OPTIM 3-large (12.6M)   AdamW            default   352.30 ms (diff 0e+00) | foreach   349.79 ms (diff 0e+00) | fused   152.96 ms (diff 2e-07)
+OPTIM 200-small (0.8M)  SGD+momentum     default    42.14 ms (diff 0e+00) | foreach    37.30 ms (diff 0e+00) | fused    14.27 ms (diff 0e+00)
+OPTIM 200-small (0.8M)  SGD+momentum+wd  default    55.56 ms (diff 0e+00) | foreach    51.03 ms (diff 0e+00) | fused    14.36 ms (diff 0e+00)
+OPTIM 200-small (0.8M)  Adam             default   126.60 ms (diff 0e+00) | foreach   102.40 ms (diff 0e+00) | fused    31.27 ms (diff 1e-06)
+OPTIM 200-small (0.8M)  AdamW            default   141.59 ms (diff 0e+00) | foreach   115.53 ms (diff 0e+00) | fused    31.26 ms (diff 1e-06)
+OPTIM conv-like (2.4M)  SGD+momentum     default    29.15 ms (diff 0e+00) | foreach    28.07 ms (diff 0e+00) | fused    18.05 ms (diff 0e+00)
+OPTIM conv-like (2.4M)  SGD+momentum+wd  default    38.00 ms (diff 0e+00) | foreach    38.52 ms (diff 0e+00) | fused    18.24 ms (diff 0e+00)
+OPTIM conv-like (2.4M)  Adam             default    65.22 ms (diff 0e+00) | foreach    67.85 ms (diff 0e+00) | fused    29.99 ms (diff 3e-07)
+OPTIM conv-like (2.4M)  AdamW            default    71.03 ms (diff 0e+00) | foreach    73.01 ms (diff 0e+00) | fused    28.34 ms (diff 2e-07)

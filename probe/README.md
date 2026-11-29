@@ -60,3 +60,12 @@ scripts were run on the code as it was before the short path existed.
 
 For `sweep.py`, set `SWEEP_OPTIONS=base,no-onednn,...` to choose the options; `a+b` combines two.
 Use `train` in place of `infer` for training steps.
+
+## Training and loading (run from the repository root)
+
+| File | Question | Run |
+|---|---|---|
+| `more_probe.py` | Thread counts, optimizer implementations, denormals, checkpoint loading | `python probe/more_probe.py threads . mlp:1`, or `optim`, `denormal`, `load .` |
+| `fused_layout.py` | When is `fused=True` wrong? Plain PyTorch, no library needed | `python probe/fused_layout.py` |
+| `fused_probe.py` | Every optimizer option against a float64 reference, and the loading traps | `python probe/fused_probe.py` |
+| `train_speed.py` | Whole training steps with oneDNN off and `fuse_optimizer()` | `PYTHONPATH=. python probe/train_speed.py . mlp:64 dlrm:256` |

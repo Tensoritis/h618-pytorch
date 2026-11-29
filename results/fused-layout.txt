@@ -1,0 +1,46 @@
+# probe/fused_layout.py, plain PyTorch. In the last section (a real model, matching layouts)
+# the Adam rows marked BAD compare two float32 runs after 5 steps. Against float64 the fused
+# and ordinary runs are equally close (final-tests-training.txt, "weights as close").
+
+torch 2.15.0+cpu
+OK  param contiguous    grad same strides as param (strides equal: True ) SGD     max diff 0.0e+00
+OK  param contiguous    grad same strides as param (strides equal: True ) Adam    max diff 2.8e-08
+OK  param contiguous    grad same strides as param (strides equal: True ) AdamW   max diff 2.8e-08
+OK  param contiguous    grad same strides as param (strides equal: True ) Adagrad max diff 0.0e+00
+OK  param contiguous    grad contiguous            (strides equal: True ) SGD     max diff 0.0e+00
+OK  param contiguous    grad contiguous            (strides equal: True ) Adam    max diff 2.8e-08
+OK  param contiguous    grad contiguous            (strides equal: True ) AdamW   max diff 2.8e-08
+OK  param contiguous    grad contiguous            (strides equal: True ) Adagrad max diff 0.0e+00
+OK  param channels_last grad same strides as param (strides equal: True ) SGD     max diff 0.0e+00
+OK  param channels_last grad same strides as param (strides equal: True ) Adam    max diff 2.8e-08
+OK  param channels_last grad same strides as param (strides equal: True ) AdamW   max diff 2.8e-08
+OK  param channels_last grad same strides as param (strides equal: True ) Adagrad max diff 0.0e+00
+BAD param channels_last grad contiguous            (strides equal: False) SGD     max diff 6.5e-01
+BAD param channels_last grad contiguous            (strides equal: False) Adam    max diff 1.4e-01
+BAD param channels_last grad contiguous            (strides equal: False) AdamW   max diff 1.4e-01
+BAD param channels_last grad contiguous            (strides equal: False) Adagrad max diff 1.1e-01
+OK  param transposed    grad same strides as param (strides equal: True ) SGD     max diff 0.0e+00
+OK  param transposed    grad same strides as param (strides equal: True ) Adam    max diff 2.7e-08
+OK  param transposed    grad same strides as param (strides equal: True ) AdamW   max diff 2.7e-08
+OK  param transposed    grad same strides as param (strides equal: True ) Adagrad max diff 0.0e+00
+BAD param transposed    grad contiguous            (strides equal: False) SGD     max diff 6.8e-01
+BAD param transposed    grad contiguous            (strides equal: False) Adam    max diff 1.4e-01
+BAD param transposed    grad contiguous            (strides equal: False) AdamW   max diff 1.4e-01
+BAD param transposed    grad contiguous            (strides equal: False) Adagrad max diff 1.1e-01
+BAD param strided       grad same strides as param (strides equal: True ) SGD     max diff 5.0e-01
+BAD param strided       grad same strides as param (strides equal: True ) Adam    max diff 8.1e-02
+BAD param strided       grad same strides as param (strides equal: True ) AdamW   max diff 8.4e-02  wrote 450 elements OUTSIDE the parameter
+BAD param strided       grad same strides as param (strides equal: True ) Adagrad max diff 6.3e-02
+BAD param strided       grad contiguous            (strides equal: False) SGD     max diff 6.1e-01  wrote 450 elements OUTSIDE the parameter
+BAD param strided       grad contiguous            (strides equal: False) Adam    max diff 1.6e-01  wrote 450 elements OUTSIDE the parameter
+BAD param strided       grad contiguous            (strides equal: False) AdamW   max diff 1.6e-01  wrote 450 elements OUTSIDE the parameter
+BAD param strided       grad contiguous            (strides equal: False) Adagrad max diff 1.3e-01  wrote 450 elements OUTSIDE the parameter
+--- real autograd gradients on a channels_last convolution model
+OK  contiguous    SGD     grads with strides unlike their param: 0  max diff after 5 steps 0.0e+00
+BAD contiguous    Adam    grads with strides unlike their param: 0  max diff after 5 steps 7.8e-04
+BAD contiguous    AdamW   grads with strides unlike their param: 0  max diff after 5 steps 1.5e-03
+OK  contiguous    Adagrad grads with strides unlike their param: 0  max diff after 5 steps 0.0e+00
+OK  channels_last SGD     grads with strides unlike their param: 0  max diff after 5 steps 0.0e+00
+BAD channels_last Adam    grads with strides unlike their param: 0  max diff after 5 steps 3.3e-03
+BAD channels_last AdamW   grads with strides unlike their param: 0  max diff after 5 steps 1.9e-03
+OK  channels_last Adagrad grads with strides unlike their param: 0  max diff after 5 steps 0.0e+00

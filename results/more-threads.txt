@@ -1,0 +1,47 @@
+# probe/more_probe.py threads: median of 3 shuffled rounds per setting, 4 CPU cores.
+
+THREADS tiny-tabular    b1    onednn=1  t1     0.973  t2     1.503  t3     1.302  t4     0.974  ms
+THREADS tiny-tabular    b1    onednn=0  t1     0.308  t2     0.308  t3     0.308  t4     0.308  ms
+BEST    tiny-tabular    b1    onednn=0 threads=3  vs default 3.16x  vs best 4-thread 1.00x
+THREADS tiny-policy     b1    onednn=1  t1     1.984  t2     3.013  t3     2.691  t4     1.911  ms
+THREADS tiny-policy     b1    onednn=0  t1     0.432  t2     0.431  t3     0.431  t4     0.431  ms
+BEST    tiny-policy     b1    onednn=0 threads=3  vs default 4.43x  vs best 4-thread 1.00x
+THREADS tiny-policy     b256  onednn=1  t1    12.248  t2    10.547  t3     9.367  t4     7.821  ms
+THREADS tiny-policy     b256  onednn=0  t1    13.398  t2     7.785  t3     6.207  t4     5.221  ms
+BEST    tiny-policy     b256  onednn=0 threads=4  vs default 1.50x  vs best 4-thread 1.00x
+THREADS tiny-conv1d     b1    onednn=1  t1     2.576  t2     2.729  t3     2.580  t4     2.296  ms
+THREADS tiny-conv1d     b1    onednn=0  t1     1.581  t2     1.273  t3     1.232  t4     1.242  ms
+BEST    tiny-conv1d     b1    onednn=0 threads=3  vs default 1.86x  vs best 4-thread 1.01x
+THREADS cnn             b1    onednn=1  t1     8.893  t2     7.400  t3     6.994  t4     5.927  ms
+THREADS cnn             b1    onednn=0  t1     5.237  t2     4.127  t3     3.941  t4     3.591  ms
+BEST    cnn             b1    onednn=0 threads=4  vs default 1.65x  vs best 4-thread 1.00x
+THREADS dlrm            b1    onednn=1  t1     7.809  t2     8.966  t3     8.497  t4     7.158  ms
+THREADS dlrm            b1    onednn=0  t1     2.999  t2     3.000  t3     3.003  t4     3.012  ms
+BEST    dlrm            b1    onednn=0 threads=1  vs default 2.39x  vs best 4-thread 1.00x
+THREADS vae             b64   onednn=1  t1    90.584  t2    77.635  t3    73.455  t4    71.437  ms
+THREADS vae             b64   onednn=0  t1   103.572  t2    57.768  t3    52.728  t4    36.457  ms
+BEST    vae             b64   onednn=0 threads=4  vs default 1.96x  vs best 4-thread 1.00x
+THREADS mlp             b1    onednn=1  t1    77.223  t2    55.594  t3    47.716  t4    44.004  ms
+THREADS mlp             b1    onednn=0  t1    15.162  t2     9.511  t3     8.247  t4     8.608  ms
+BEST    mlp             b1    onednn=0 threads=3  vs default 5.34x  vs best 4-thread 1.04x
+THREADS mlp             b64   onednn=1  t1   182.541  t2   157.512  t3   152.161  t4   142.993  ms
+THREADS mlp             b64   onednn=0  t1   217.673  t2   116.386  t3   103.976  t4    71.275  ms
+BEST    mlp             b64   onednn=0 threads=4  vs default 2.01x  vs best 4-thread 1.00x
+THREADS resnet          b1    onednn=1  t1    41.812  t2    33.424  t3    30.397  t4    26.314  ms
+THREADS resnet          b1    onednn=0  t1    45.880  t2    30.305  t3    27.867  t4    23.817  ms
+BEST    resnet          b1    onednn=0 threads=4  vs default 1.10x  vs best 4-thread 1.00x
+THREADS mobilenet       b1    onednn=1  t1   519.251  t2   463.364  t3   400.077  t4   354.210  ms
+THREADS mobilenet       b1    onednn=0  t1   686.087  t2   515.306  t3   451.949  t4   435.484  ms
+BEST    mobilenet       b1    onednn=1 threads=4  vs default 1.00x  vs best 4-thread 1.00x
+THREADS lstm            b1    onednn=1  t1  2999.839  t2  1544.584  t3  1100.989  t4   833.629  ms
+THREADS lstm            b1    onednn=0  t1   325.194  t2   218.641  t3   193.768  t4   203.454  ms
+BEST    lstm            b1    onednn=0 threads=3  vs default 4.30x  vs best 4-thread 1.05x
+THREADS nn-transformer  b1    onednn=1  t1   134.047  t2   126.928  t3   121.269  t4   112.056  ms
+THREADS nn-transformer  b1    onednn=0  t1   183.258  t2   100.273  t3    86.077  t4    65.629  ms
+BEST    nn-transformer  b1    onednn=0 threads=4  vs default 1.71x  vs best 4-thread 1.00x
+THREADS encoder         b1    onednn=1  t1   428.533  t2   373.584  t3   347.894  t4   328.636  ms
+THREADS encoder         b1    onednn=0  t1   614.984  t2   341.638  t3   271.875  t4   193.790  ms
+BEST    encoder         b1    onednn=0 threads=4  vs default 1.70x  vs best 4-thread 1.00x
+THREADS llm-decode      b1    onednn=1  t1   530.098  t2   394.728  t3   328.456  t4   304.116  ms
+THREADS llm-decode      b1    onednn=0  t1   128.064  t2    98.811  t3    92.357  t4    91.868  ms
+BEST    llm-decode      b1    onednn=0 threads=4  vs default 3.31x  vs best 4-thread 1.00x

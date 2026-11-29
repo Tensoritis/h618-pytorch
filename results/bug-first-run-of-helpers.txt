@@ -1,0 +1,85 @@
+# The first board run of fuse_optimizer() and load_model(), before three fixes: the optimizer
+# helper never fused, a plain torch.save() over a mapped file died with SIGBUS (exit -7, mapping
+# was then the default), and the fallback load inherited assign=True from the state dict.
+
+=== test_fused
+1. every optimizer, parameter layout and gradient layout
+  ok   sgd: matches the float64 reference everywhere  (worst 2.5e-07)
+  FAIL sgd: really fused where safe, and only there  ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  ok   sgd-momentum: matches the float64 reference everywhere  (worst 1.7e-07)
+  FAIL sgd-momentum: really fused where safe, and only there  ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  ok   sgd-nesterov-wd: matches the float64 reference everywhere  (worst 2.3e-07)
+  FAIL sgd-nesterov-wd: really fused where safe, and only there  ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  ok   sgd-damp-max: matches the float64 reference everywhere  (worst 1.8e-07)
+  FAIL sgd-damp-max: really fused where safe, and only there  ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  ok   adam: matches the float64 reference everywhere  (worst 1.7e-07)
+  FAIL adam: really fused where safe, and only there  ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  ok   adam-wd-amsgrad: matches the float64 reference everywhere  (worst 3.2e-07)
+  FAIL adam-wd-amsgrad: really fused where safe, and only there  ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  ok   adamw: matches the float64 reference everywhere  (worst 2.8e-07)
+  FAIL adamw: really fused where safe, and only there  ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  ok   adamw-amsgrad-max: matches the float64 reference everywhere  (worst 3.5e-07)
+  FAIL adamw-amsgrad-max: really fused where safe, and only there  ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  ok   adagrad: matches the float64 reference everywhere  (worst 1.6e-07)
+  FAIL adagrad: really fused where safe, and only there  ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+2. double precision stays double
+  ok   sgd-momentum float64  (0.0e+00)
+  ok   adamw float64  (0.0e+00)
+3. resume a channels_last checkpoint into a contiguous model (issue 205497)
+  ok   Adam: fuse_optimizer is right after the resume  (ours 0.0e+00, plain fused=True 1.1e-01)
+  ok   AdamW: fuse_optimizer is right after the resume  (ours 0.0e+00, plain fused=True 1.1e-01)
+  ok   SGD: fuse_optimizer is right after the resume  (ours 0.0e+00, plain fused=True 1.3e-02)
+  ok   Adagrad: fuse_optimizer is right after the resume  (ours 0.0e+00, plain fused=True 4.9e-02)
+4. flags, checkpoints, copies, closures, refusals
+  ok   state_dict() carries the original flags  (fused=None foreach=None)
+  FAIL one hook pair even if called twice
+  FAIL still fused after load_state_dict()
+  ok   a deep copy is a plain optimizer with plain flags
+  ok   unfuse_optimizer() removes it
+  ok   step(closure) takes the ordinary path and returns the loss  (step(closure) computes gradients after the check)
+  ok   a caller's own fused=True is switched off for the unsafe step and then restored
+  ok   sparse gradients work  ([1, 2, 3])
+  ok   bfloat16 parameters take the ordinary path
+  ok   an unsupported optimizer is refused
+  ok   flags are restored after a step that failed
+5. a real convolution model, trained in both layouts, with a scheduler
+  FAIL SGD contiguous_format: loss curve as close to float64 as the ordinary one  (ordinary 1.9e-07, fused 1.9e-07, fused steps 0)
+  FAIL AdamW contiguous_format: loss curve as close to float64 as the ordinary one  (ordinary 1.9e-07, fused 1.9e-07, fused steps 0)
+  FAIL SGD channels_last: loss curve as close to float64 as the ordinary one  (ordinary 1.9e-07, fused 1.9e-07, fused steps 0)
+  FAIL AdamW channels_last: loss curve as close to float64 as the ordinary one  (ordinary 1.9e-07, fused 1.9e-07, fused steps 0)
+24/39 checks passed
+=== test_load
+1. the same model as the ordinary load, mapped when that is safe
+  ok   Plain     output, dtypes, frozen flags and tied weights
+  ok   Plain     mapped  (None)
+  ok   Tied      output, dtypes, frozen flags and tied weights
+  ok   Tied      mapped  (None)
+  ok   Frozen    output, dtypes, frozen flags and tied weights
+  ok   Frozen    mapped  (None)
+  ok   Buffer    output, dtypes, frozen flags and tied weights
+  ok   Buffer    falls back to the ordinary load  (_CannotMap: 'scale' is not in the checkpoint, so it stayed empty on the meta device)
+  ok   Attribute output, dtypes, frozen flags and tied weights
+  ok   Attribute falls back to the ordinary load  (_CannotMap: 'tables' is not in the checkpoint, so it stayed empty on the meta device)
+  ok   Eager     output, dtypes, frozen flags and tied weights
+  ok   Eager     falls back to the ordinary load  (RuntimeError: Tensor.item() cannot be called on meta tensors)
+2. checkpoints in other precisions, formats and shapes
+  ok   torch.float16   checkpoint becomes a float32 model
+  ok   torch.bfloat16  checkpoint becomes a float32 model
+  ok   torch.float64   checkpoint becomes a float32 model
+  ok   old file format loads the ordinary way  (the file is in the old format that cannot be memory-mapped)
+  ok   key= picks the state dict out of a wrapper
+  FAIL tied weights that disagree in the file behave as in the ordinary load  (_CannotMap: the checkpoint has different values for the tied weights ['emb.weight', 'out.w)
+3. errors and strict=False
+  ok   a missing key raises PyTorch's own error
+  ok   strict=False with a missing weight falls back, no meta tensors left
+4. training a mapped model, and saving over the file it came from
+  ok   training matches an ordinary model exactly
+  ok   training did not change the checkpoint file
+  ok   a model mapped from the old file keeps its weights after save_checkpoint()
+  ok   the new file holds the new weights
+  ok   a mapped model can be saved over its own file
+  ok   no temporary files are left
+  ok   a failed save leaves the old file in place
+5. for the record: what plain torch.save() does over a mapped file (not scored)
+     exit code -7: 
+26/27 checks passed

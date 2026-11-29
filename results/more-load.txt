@@ -1,0 +1,22 @@
+# 134 MB float32 checkpoint, file already in the page cache. probe/more_probe.py load.
+# First block: the plain PyTorch recipes. Second block: h618_torch.load_model().
+
+LOAD {"how": "classic", "import_s": 7.23, "ready_s": 1.92, "first_s": 0.678, "later_ms": 169.71, "peak_mb": 508, "private_mb": 311, "file_backed_mb": 86, "checksum": 12.4159}
+LOAD {"how": "mmap", "import_s": 7.9, "ready_s": 2.727, "first_s": 0.199, "later_ms": 175.7, "peak_mb": 502, "private_mb": 311, "file_backed_mb": 86, "checksum": 12.4159}
+LOAD {"how": "meta+mmap+assign", "import_s": 7.22, "ready_s": 0.046, "first_s": 0.212, "later_ms": 176.29, "peak_mb": 383, "private_mb": 169, "file_backed_mb": 214, "checksum": 12.4159}
+LOAD {"how": "classic", "import_s": 7.24, "ready_s": 1.905, "first_s": 0.226, "later_ms": 171.68, "peak_mb": 503, "private_mb": 311, "file_backed_mb": 74, "checksum": 12.4159}
+LOAD {"how": "mmap", "import_s": 8.09, "ready_s": 1.511, "first_s": 0.193, "later_ms": 173.27, "peak_mb": 502, "private_mb": 311, "file_backed_mb": 86, "checksum": 12.4159}
+LOAD {"how": "meta+mmap+assign", "import_s": 7.23, "ready_s": 0.049, "first_s": 0.194, "later_ms": 175.85, "peak_mb": 383, "private_mb": 169, "file_backed_mb": 214, "checksum": 12.4159}
+LOAD {"how": "classic", "import_s": 7.23, "ready_s": 1.938, "first_s": 0.209, "later_ms": 172.25, "peak_mb": 509, "private_mb": 311, "file_backed_mb": 86, "checksum": 12.4159}
+LOAD {"how": "mmap", "import_s": 7.27, "ready_s": 1.523, "first_s": 0.193, "later_ms": 174.47, "peak_mb": 502, "private_mb": 311, "file_backed_mb": 86, "checksum": 12.4159}
+LOAD {"how": "meta+mmap+assign", "import_s": 7.24, "ready_s": 0.039, "first_s": 0.19, "later_ms": 173.95, "peak_mb": 383, "private_mb": 169, "file_backed_mb": 214, "checksum": 12.4159}
+
+LOAD {"how": "classic", "import_s": 7.41, "ready_s": 1.97, "first_s": 0.215, "later_ms": 169.7, "peak_mb": 509, "private_mb": 311, "file_backed_mb": 86, "checksum": 12.4159}
+LOAD {"how": "load_model", "import_s": 7.27, "ready_s": 2.581, "first_s": 0.208, "later_ms": 173.32, "peak_mb": 398, "private_mb": 311, "file_backed_mb": 86, "checksum": 12.4159}
+LOAD {"how": "load_model-mmap", "import_s": 7.29, "ready_s": 0.042, "first_s": 0.192, "later_ms": 173.97, "peak_mb": 384, "private_mb": 169, "file_backed_mb": 214, "checksum": 12.4159}
+LOAD {"how": "classic", "import_s": 7.24, "ready_s": 1.992, "first_s": 0.213, "later_ms": 169.99, "peak_mb": 509, "private_mb": 311, "file_backed_mb": 85, "checksum": 12.4159}
+LOAD {"how": "load_model", "import_s": 10.16, "ready_s": 0.22, "first_s": 0.222, "later_ms": 173.54, "peak_mb": 398, "private_mb": 311, "file_backed_mb": 86, "checksum": 12.4159}
+LOAD {"how": "load_model-mmap", "import_s": 7.27, "ready_s": 0.048, "first_s": 0.189, "later_ms": 173.04, "peak_mb": 384, "private_mb": 169, "file_backed_mb": 214, "checksum": 12.4159}
+LOAD {"how": "classic", "import_s": 7.25, "ready_s": 1.963, "first_s": 0.206, "later_ms": 168.47, "peak_mb": 509, "private_mb": 311, "file_backed_mb": 86, "checksum": 12.4159}
+LOAD {"how": "load_model", "import_s": 7.34, "ready_s": 0.236, "first_s": 0.232, "later_ms": 173.71, "peak_mb": 398, "private_mb": 311, "file_backed_mb": 86, "checksum": 12.4159}
+LOAD {"how": "load_model-mmap", "import_s": 7.28, "ready_s": 0.042, "first_s": 0.191, "later_ms": 174.14, "peak_mb": 384, "private_mb": 169, "file_backed_mb": 214, "checksum": 12.4159}

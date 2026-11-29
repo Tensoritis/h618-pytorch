@@ -143,6 +143,112 @@ directions, across the sweep (`results/sweep-options.txt`). `torch.compile` coul
 It ran only for the LSTM and `nn.TransformerEncoder`, and gave no speedup there. No ONNX Runtime
 or ExecuTorch was installed, so we did not measure them.
 
+**Thread count:** on 15 model and batch cases, with oneDNN both on and off, 1 to 3 threads were never more
+than 1.05x faster than the better of the two 4-thread settings, so `optimize()` does not search
+it (`results/more-threads.txt`). For some tiny models with oneDNN off, one thread was as fast
+as four, which leaves cores free for other work. **Tiny models** gain from the oneDNN switch
+too: small `Linear` networks at batch 1, like a control policy, ran 3.2x to 4.4x faster.
+**Denormals:** `torch.set_flush_denormal(True)` made no difference; denormal inputs were already
+as fast as normal ones (`results/more-denormal.txt`).
+
+## Training: `fuse_optimizer()`
+
+```python
+from h618_torch import fuse_optimizer
+
+opt = fuse_optimizer(torch.optim.AdamW(model.parameters(), lr=3e-4))   # SGD, Adam, AdamW, Adagrad
+```
+
+PyTorch's fused CPU optimizer step is much faster here. Optimizer step alone, default against
+`fused=True`, with parameters, gradients and state all in matching layouts
+(`results/more-optim.txt`):
+
+| Parameters | SGD + momentum | Adam | AdamW |
+|---|---:|---:|---:|
+| 3 large layers, 12.6M | 141 to 98 ms (1.4x) | 325 to 159 ms (2.0x) | 352 to 153 ms (2.3x) |
+| 200 small layers, 0.8M | 42 to 14 ms (3.0x) | 127 to 31 ms (4.0x) | 142 to 31 ms (4.5x) |
+
+> **Do not just pass `fused=True`.** An earlier version of this page suggested it without any
+> warning. With torch 2.15.0 the fused CPU kernels for all four optimizers ignore tensor
+> strides ([pytorch#205497](https://github.com/pytorch/pytorch/issues/205497), open when this
+> was written). If the parameter, gradient and optimizer state do not share one dense layout,
+> the weights come out **silently wrong**, and a parameter that is a gappy slice of a bigger
+> tensor had elements **outside it overwritten**. A realistic case: resume a `channels_last`
+> checkpoint into a contiguous model. One step after that, Adam and AdamW weights differed from
+> the correct ones by 11% (largest element, relative to the largest weight).
+> If you trained with `fused=True` using `channels_last`, transposed or sliced parameters,
+> or resumed across memory formats, check those runs. Reproducer in plain PyTorch:
+> `probe/fused_layout.py`.
+
+`fuse_optimizer()` checks every layout before every step. A parameter group is fused only when
+it is safe; otherwise it takes PyTorch's ordinary path for that step. The flags are restored
+afterwards, so saved checkpoints do not carry `fused=True`. It also protects an optimizer you
+created with `fused=True`. `h618_torch.fused_stats(opt)` shows how often it fused and why not.
+`step(closure)` is never fused. A copied or unpickled optimizer needs the call again.
+
+### Whole training steps
+
+Forward, backward and optimizer together, in ms (`results/train-speed.txt`). "Both" is
+oneDNN off plus `fuse_optimizer()`:
+
+| Model, batch | Optimizer | Default | oneDNN off | Both | Speedup |
+|---|---|---:|---:|---:|---:|
+| DLRM-like, 256 | AdamW | 313 | 252 | 162 | **1.93x** |
+| DLRM-like, 256 | SGD + momentum | 218 | 140 | 115 | **1.89x** |
+| MLP, 64 | AdamW | 545 | 457 | 319 | **1.71x** |
+| LoRA r8 on frozen 4 x 2048, 64 | SGD + momentum | 477 | 288 | 286 | 1.67x |
+| LoRA, 64 | AdamW | 463 | 299 | 292 | 1.59x |
+| Encoder 6L d384, 8 | AdamW | 6676 | 4622 | 4333 | 1.54x |
+| Encoder, 8 | SGD + momentum | 6344 | 4331 | 4275 | 1.48x |
+| MLP, 64 | SGD + momentum | 363 | 293 | 264 | 1.38x |
+| ViT-Tiny, 4 | AdamW | 3398 | 2749 | 2610 | 1.30x |
+| ViT-Tiny, 4 | SGD + momentum | 3282 | 2593 | 2570 | 1.28x |
+| CNN, 64 | AdamW | 313 | 290 | 270 | 1.16x |
+| CNN, 64 | SGD + momentum | 297 | 273 | 267 | 1.11x |
+| ResNet-10, 16 | AdamW | 1147 | 1102 | 1068 | 1.07x |
+| ResNet-10, 16 | SGD + momentum | 1086 | 1065 | 1063 | 1.02x |
+
+On top of oneDNN off, fusing added from nothing to 1.55x. It matters when the model has many
+parameters compared with the work per step, as with small batches or large embedding tables,
+and most with Adam and AdamW. Each configuration was measured in one run.
+
+## Loading models: `load_model()`
+
+```python
+from h618_torch import load_model, save_checkpoint
+
+model = load_model(lambda: MyModel(cfg), "model.pt")              # safe default
+model = load_model(lambda: MyModel(cfg), "model.pt", mmap=True)   # fastest, read the note
+save_checkpoint(model.state_dict(), "model.pt")                   # writes a new file, renames it
+```
+
+A 134 MB float32 checkpoint, three runs each, with the file already in the page cache
+(`results/more-load.txt`). The first load from a cold SD card was not measured.
+
+| Method | Ready to run | Peak process memory |
+|---|---:|---:|
+| `Model()` then `load_state_dict(torch.load(path))` | 1.96 to 1.99 s | 509 MB |
+| `load_model(...)` | 0.22 to 0.24 s (one run: 2.6 s) | 398 MB |
+| `load_model(..., mmap=True)` | **0.04 to 0.05 s** | **384 MB** |
+
+With `mmap=True` the process also ended with 169 MB of private memory instead of 311 MB,
+because the weights stay backed by the file. **The catch:** a plain `torch.save()` over that
+same file killed the process with SIGBUS, and saving truncates the file first, so the
+checkpoint is at risk. That is why mapping is opt-in. Use `save_checkpoint()`.
+
+The usual PyTorch recipe (meta device plus `assign=True`) has traps that `load_model()`
+handles (`results/load-traps.txt`):
+
+- tied weights came apart: they are tied again;
+- non-persistent buffers and tensors stored as plain attributes stayed empty: the model is
+  loaded the ordinary way instead;
+- an fp16 checkpoint made an fp16 model: weights are converted to the model's dtypes;
+- `assign=True` is remembered in the state dict's hidden metadata, so reusing that dict makes
+  a later "ordinary" load assign too. Our own first fallback had this bug, and a test caught it.
+
+`model.h618_load` says whether the weights were assigned or mapped, and if not, why. `build`
+may be called twice, so it should have no side effects.
+
 ## If you used an earlier version: three bugs are fixed
 
 Please update. The first two raised no error, so rerun anything that depended on them.
@@ -221,9 +327,10 @@ it. It needs `kc <= 1024` (the default is 256).
 ## Status
 
 Measured on a real H618 board. C tests: 602 checks and 92,407 randomized checks, 0 failures
-(the C library did not change since). Python tests: `optimize()` 44/44; and with `wf16` off and
-on, `inference_mode` 15/15, gradients 26/26, cached inference 46/46, weight cache 32/32,
-cross-process 7/7. The model tables further down come from the build before `wf16`, the shorter
+(the C library did not change since). Python tests: `optimize()` 44/44, `fuse_optimizer()`
+43/43, `load_model()` 45/45; and with `wf16` off and on, `inference_mode` 15/15, gradients 26/26,
+cached inference 46/46, weight cache 32/32, cross-process 7/7
+(`results/final-tests-training.txt`). The model tables further down come from the build before `wf16`, the shorter
 Python path and the fixes, and compare with PyTorch's default.
 
 ## Python call overhead
@@ -306,9 +413,8 @@ That setting replaces both calibrated thresholds, so it also sends other large m
 kernels, where torch may be faster. Use it for the training run you measured, not everywhere.
 Differences of about 5% are within the noise here. The encoder row is 3 rounds, the others 5.
 
-**A bigger win needs no library:** in stock torch, on the MLP's 7.9 million parameters,
-`fused=True` cut the optimizer step from 252 to **90 ms** for AdamW and from 89 to **57 ms**
-for SGD with momentum. Plain SGD hardly changed (35 to 33 ms).
+**The optimizer step** can gain more. See [`fuse_optimizer()`](#training-fuse_optimizer),
+and read its warning before using `fused=True` directly.
 
 Logs: `results/training-breakdown.txt`, `results/training-ab.txt`.
 
@@ -416,7 +522,9 @@ path, which is for development only.
 
 ## Use
 
-Most people only need [`optimize()`](#start-here-optimize). To use the kernels directly:
+Most people only need [`optimize()`](#start-here-optimize) for inference,
+[`fuse_optimizer()`](#training-fuse_optimizer) for training and
+[`load_model()`](#loading-models-load_model) for loading. To use the kernels directly:
 
 ```python
 import h618_torch
@@ -464,7 +572,7 @@ The board's passive thermal trips start at 60 °C, so let it cool between runs.
 | Path | Contents |
 |---|---|
 | `csrc/` | kernel library; `gen_kernel_a53.py` generates the assembly kernel |
-| `h618_torch/` | the PyTorch package (`auto.py` is `optimize()`) |
+| `h618_torch/` | the PyTorch package (`auto.py` is `optimize()`, `optim.py` is `fuse_optimizer()`, `loading.py` is `load_model()`) |
 | `tools/` | C correctness tests and randomized stress test |
 | `bench/`, `tests/` | benchmarks and Python tests |
 | `probe/` | the chip microprobe, the feasibility probes, and the delay and training measurements |
