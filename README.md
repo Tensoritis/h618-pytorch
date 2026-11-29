@@ -8,6 +8,10 @@ weights. The `h618_torch` package connects it to PyTorch through `ctypes`, and h
 to torch where torch measured faster. It is ported from my
 [a733-pytorch](https://github.com/kenedii/a733-pytorch) project.
 
+Quick links: [`optimize()`](#start-here-optimize) (inference),
+[training](#training-fuse_optimizer), [loading](#loading-models-load_model),
+[common workflows](#common-workflows) (data loading, many inputs, autocast pitfalls).
+
 ## Start here: `optimize()`
 
 ```python
@@ -249,6 +253,126 @@ handles (`results/load-traps.txt`):
 `model.h618_load` says whether the weights were assigned or mapped, and if not, why. `build`
 may be called twice, so it should have no side effects.
 
+## Common workflows
+
+Each of these was measured first (`results/workflows.txt`), then built or written up.
+
+| If you... | Do this | Measured on the board |
+|---|---|---|
+| train from tensors in memory | `fast_loader(loader)` | epochs 1.1x to 2.6x faster, same weights |
+| have many separate inputs to run | batch them, else `ParallelModel` | worker threads add 1.5x to 2.2x on 6 of 9 models |
+| use `torch.autocast("cpu", ...)` | **remove it** | bf16 about 70x slower |
+| keep an EMA copy of the weights | `ema.lerp_(p, 1 - decay)` | 1.7x to 1.9x faster than `mul_().add_()` |
+| set `num_workers` for speed | try `0` | did not help our training loops |
+| transform images one at a time in `__getitem__` | transform the whole batch | about 5x faster |
+| feed ever-changing input shapes | oneDNN off (see its caveats above) | removes a slower first pass |
+
+### `fast_loader()`: the same batches, fetched at once
+
+```python
+from h618_torch import fast_loader
+
+loader = fast_loader(DataLoader(TensorDataset(x, y), batch_size=256, shuffle=True))
+for xb, yb in loader:
+    ...
+```
+
+`DataLoader` fetches a `TensorDataset` one sample at a time in Python and stacks the samples.
+`fast_loader()` takes each batch out of the tensors in one operation. It is meant to be
+indistinguishable: the same batches in the same order, new contiguous tensors, and the same use
+of PyTorch's random numbers, so dropout in your loop draws the same values. In all ten training
+comparisons below, the final weights were **bit-identical**.
+
+| Data | Batch | Fetching one epoch | Training epoch, oneDNN on | Training epoch, oneDNN off |
+|---|---:|---:|---:|---:|
+| 100k x 16 features | 32 | 3.71 to 0.56 s (6.7x) | 1.3x | 1.4x |
+| 100k x 16 features | 256 | 3.40 to 0.22 s (15.3x) | **2.3x** | **2.6x** |
+| 20k x 784 features | 32 | 0.84 to 0.16 s (5.1x) | 1.2x | 1.3x |
+| 20k x 784 features | 128 | 0.87 to 0.08 s (10.6x) | 1.3x | 1.3x |
+| 4k x 3072 features | 64 | 0.25 to 0.04 s (5.9x) | 1.1x | 1.1x |
+
+The smaller the model, the more of an epoch is data loading, so the more you gain. It works for
+a `TensorDataset` or a `random_split()` / `Subset` of one, with the default collate function.
+With `num_workers=0` any sampler works. With workers, only PyTorch's own samplers without your
+own `generator=` qualify. In every other case you get **your own loader back**, unchanged, and
+`fast_loader_reason(loader)` tells you why. The tests compare batches, memory layouts and the
+random numbers drawn afterwards with the real `DataLoader`, including after an early `break`.
+
+### Many separate inputs: batch first, then `ParallelModel`
+
+If your inputs can be stacked, **batching is the first thing to try**. In an earlier run, batches
+of 16 matched or beat running four inputs side by side on 8 of 9 models (MobileNet-like was the
+exception). Check your model: with oneDNN off, batches of 16 made a small 1D convolution model
+and MobileNet-like much slower.
+
+When inputs arrive one at a time or differ in shape, give each core its own input:
+
+```python
+from h618_torch import ParallelModel
+
+with ParallelModel(model.eval(), [x1, x2]) as pm:   # a few real inputs
+    print(pm.report())
+    outputs = pm.map(inputs)                         # same order; or pm.imap(stream)
+```
+
+It times one-at-a-time against four single-thread workers, each with oneDNN on and off, and
+keeps the winner. Workers must be at least 1.1x faster. The threads share one copy of the
+weights. Inputs per second:
+
+| Model (one item per input) | Ordinary PyTorch | `map()` | Total gain | What the workers add* | Chosen |
+|---|---:|---:|---:|---:|---|
+| MLP 784-2048-2048-1024-10 | 22.6 | 212 | **9.4x** | 1.84x | workers, oneDNN off |
+| LSTM 2 x 512, seq 64 | 1.19 | 10.3 | **8.7x** | 2.16x | workers, oneDNN off |
+| small control policy | 540 | 2207 | **4.1x** | - | one at a time, oneDNN off |
+| CNN 2 conv + 2 fc | 153 | 506 | **3.3x** | 1.84x | workers, oneDNN off |
+| small 1D convolution net | 416 | 1211 | **2.9x** | 1.53x | workers, oneDNN off |
+| DLRM-like | 143 | 310 | **2.2x** | - | one at a time, oneDNN off |
+| MobileNet-like | 2.65 | 4.95 | **1.9x** | 1.79x | workers, oneDNN off |
+| ResNet-10 | 34.7 | 62.3 | **1.8x** | 1.49x | workers, oneDNN off |
+| Encoder 6L d384 | 3.08 | 5.13 | **1.7x** | - | one at a time, oneDNN off |
+
+\*Against the best one-at-a-time setting in the same search. **Much of the total gain is just
+oneDNN off**, which you can have without this class. For MobileNet-like, the best one-at-a-time
+setting had oneDNN on. For the encoder, workers reached only 1.09x, under the bar.
+
+Read before using it:
+
+- Throughput goes up, but **each input takes longer**, because it runs on one core. For the
+  lowest latency of a single input, use `optimize()`.
+- It is for inference, in eval mode. Outputs are compared with default PyTorch.
+- A model whose `forward` changes its buffers or module attributes, or one using this library's
+  kernels, runs one at a time. The check cannot see everything, such as a global variable.
+- While `map()` runs, the oneDNN switch is set for the whole process.
+- Do not pass it an `optimize()` result: that is not meant to be called from several threads.
+
+### `torch.autocast` on this CPU: don't
+
+The Cortex-A53 has no fp16 or bf16 arithmetic. PyTorch still accepts `autocast`:
+
+| Model, batch (forward only) | float32 | autocast bf16 | autocast fp16 |
+|---|---:|---:|---:|
+| MLP, 64 | 100 ms | 7113 ms | 213 ms |
+| CNN, 16 | 35.5 ms | 2464 ms | `RuntimeError` |
+
+These are with oneDNN on. With it off, float32 took 50 and 49 ms, bf16 was just as slow, and
+fp16 ran the CNN in 531 ms. Code copied from a GPU or newer-CPU recipe often has this line.
+
+### Smaller findings
+
+- **EMA of weights:** `ema.lerp_(p, 1 - decay)` took 55 ms against 91 ms for
+  `ema.mul_(decay).add_(p, alpha=1 - decay)` on 12.6M parameters in 3 tensors, and 14 against
+  27 ms on 200 small tensors. The two formulas round slightly differently.
+- **`DataLoader` workers:** in training epochs, `num_workers=2` did not speed up a small CNN
+  and made a tiny MLP 8% to 21% slower. With a per-image Python transform and nothing else to
+  compute, 4 workers gave only 1.27x. Doing the transform on the whole batch gave 5.3x.
+- **Changing shapes:** with oneDNN on, the first pass over many new lengths or image sizes
+  averaged 1.3x to 1.7x the time of later passes. With it off, there was no difference.
+  For the convolution test, off was still slightly slower than a warmed-up oneDNN.
+- **Preprocessing:** a single in-place scale and shift cut normalising one image from 0.86 to
+  0.22 ms, but a batch of 16 gained only 1.1x. Resizing as uint8 first gained 1.1x to 1.3x and
+  changes pixel values by up to about 0.017 (normalised units).
+- **No gain:** `clip_grad_norm_(foreach=True)`.
+
 ## If you used an earlier version: three bugs are fixed
 
 Please update. The first two raised no error, so rerun anything that depended on them.
@@ -327,10 +451,10 @@ it. It needs `kc <= 1024` (the default is 256).
 ## Status
 
 Measured on a real H618 board. C tests: 602 checks and 92,407 randomized checks, 0 failures
-(the C library did not change since). Python tests: `optimize()` 44/44, `fuse_optimizer()`
-43/43, `load_model()` 45/45; and with `wf16` off and on, `inference_mode` 15/15, gradients 26/26,
-cached inference 46/46, weight cache 32/32, cross-process 7/7
-(`results/final-tests-training.txt`). The model tables further down come from the build before `wf16`, the shorter
+(the C library did not change since). Python tests: `fast_loader()` and `ParallelModel` 63/63
+(three runs), `optimize()` 44/44, `fuse_optimizer()` 43/43, `load_model()` 45/45; and with
+`wf16` off and on, `inference_mode` 15/15, gradients 26/26, cached inference 46/46, weight cache
+32/32, cross-process 7/7 (`results/final-tests-workflows.txt`). The model tables further down come from the build before `wf16`, the shorter
 Python path and the fixes, and compare with PyTorch's default.
 
 ## Python call overhead
@@ -511,7 +635,7 @@ Logs: `results/models-inference.txt`, `results/models-inference-4x8.txt`,
 On the board:
 
 ```bash
-git clone https://github.com/kenedii/h618-pytorch && cd h618-pytorch
+git clone https://github.com/Tensoritis/h618-pytorch && cd h618-pytorch
 sh csrc/build.sh test        # build, then run the C tests
 pip install -e .             # in a venv that has torch
 python -m h618_torch doctor  # check the setup
@@ -523,8 +647,10 @@ path, which is for development only.
 ## Use
 
 Most people only need [`optimize()`](#start-here-optimize) for inference,
-[`fuse_optimizer()`](#training-fuse_optimizer) for training and
-[`load_model()`](#loading-models-load_model) for loading. To use the kernels directly:
+[`fuse_optimizer()`](#training-fuse_optimizer) for training,
+[`load_model()`](#loading-models-load_model) for loading, and
+[`fast_loader()` and `ParallelModel`](#common-workflows) for data and many inputs.
+To use the kernels directly:
 
 ```python
 import h618_torch
@@ -572,7 +698,7 @@ The board's passive thermal trips start at 60 °C, so let it cool between runs.
 | Path | Contents |
 |---|---|
 | `csrc/` | kernel library; `gen_kernel_a53.py` generates the assembly kernel |
-| `h618_torch/` | the PyTorch package (`auto.py` is `optimize()`, `optim.py` is `fuse_optimizer()`, `loading.py` is `load_model()`) |
+| `h618_torch/` | the PyTorch package (`auto.py` is `optimize()`, `optim.py` is `fuse_optimizer()`, `loading.py` is `load_model()`, `data.py` is `fast_loader()`, `parallel.py` is `ParallelModel`) |
 | `tools/` | C correctness tests and randomized stress test |
 | `bench/`, `tests/` | benchmarks and Python tests |
 | `probe/` | the chip microprobe, the feasibility probes, and the delay and training measurements |

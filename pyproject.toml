@@ -17,7 +17,7 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/kenedii/h618-pytorch"
+Homepage = "https://github.com/Tensoritis/h618-pytorch"
 
 [project.scripts]
 h618-torch = "h618_torch.__main__:main"

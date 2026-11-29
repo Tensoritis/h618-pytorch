@@ -69,3 +69,10 @@ Use `train` in place of `infer` for training steps.
 | `fused_layout.py` | When is `fused=True` wrong? Plain PyTorch, no library needed | `python probe/fused_layout.py` |
 | `fused_probe.py` | Every optimizer option against a float64 reference, and the loading traps | `python probe/fused_probe.py` |
 | `train_speed.py` | Whole training steps with oneDNN off and `fuse_optimizer()` | `PYTHONPATH=. python probe/train_speed.py . mlp:64 dlrm:256` |
+
+## Common workflows (run from the repository root)
+
+| File | Question | Run |
+|---|---|---|
+| `workflow_probe.py` | Where do data loading, many separate inputs, changing shapes, autocast, EMA and preprocessing lose time? | `python probe/workflow_probe.py loader .`, or `extras`, `shapes`, `preprocess`, or `stream . mlp cnn` |
+| `workflow_speed.py` | `fast_loader()` in training loops, and `ParallelModel` | `python probe/workflow_speed.py loader .`, or `parallel . mlp cnn` |

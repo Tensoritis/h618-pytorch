@@ -1,0 +1,145 @@
+Common workflows on the H618. torch 2.15.0 CPU, Cortex-A53 x4, random data and weights.
+Measurements that decided what was built: probe/workflow_probe.py.
+End-to-end timings of the library: probe/workflow_speed.py (see workflows-speed.txt).
+
+== data loading (parts: loader). 'index_select' is a hand-written loop, the upper bound
+LOADER tensors 784 floats      b32   DataLoader    2.09 s | batch sampler  0.689 s | index_select  0.234 s | speedup 8.9x
+LOADER tensors 784 floats      b256  DataLoader    2.19 s | batch sampler  0.499 s | index_select  0.205 s | speedup 10.7x
+LOADER tensors 32x32x3 floats  b32   DataLoader    1.19 s | batch sampler  0.404 s | index_select  0.195 s | speedup 6.1x
+LOADER tensors 32x32x3 floats  b256  DataLoader    1.10 s | batch sampler  0.285 s | index_select  0.180 s | speedup 6.1x
+LOADER tensors 16 floats       b32   DataLoader    3.79 s | batch sampler  1.190 s | index_select  0.344 s | speedup 11.0x
+LOADER tensors 16 floats       b256  DataLoader    3.43 s | batch sampler  0.491 s | index_select  0.082 s | speedup 41.9x
+LOADER images per-sample transform, workers=0:   1.17 s per 4096
+LOADER images per-sample transform, workers=2:   1.06 s per 4096
+LOADER images per-sample transform, workers=4:   0.92 s per 4096
+LOADER images batched transform on the whole batch:     0.22 s per 4096
+LOADER training epoch small-cnn onednn=1: workers=0   7.73 s | workers=2   7.98 s | workers=2 persistent   7.96 s | batched   6.70 s
+LOADER training epoch small-cnn onednn=0: workers=0   8.70 s | workers=2   8.73 s | workers=2 persistent   8.55 s | batched   7.67 s
+LOADER training epoch tiny-mlp  onednn=1: workers=0   1.99 s | workers=2   2.41 s | workers=2 persistent   2.28 s | batched   1.03 s
+LOADER training epoch tiny-mlp  onednn=0: workers=0   1.80 s | workers=2   2.12 s | workers=2 persistent   1.95 s | batched   0.85 s
+
+== many separate inputs, items/s and memory (probe/workflow_probe.py stream). /on /off is oneDNN
+STREAM tiny-policy   one-stream/on        546.49 items/s  237 MB
+STREAM tiny-policy   one-stream/off      2418.96 items/s  233 MB
+STREAM tiny-policy   4-threads/on         874.37 items/s  246 MB
+STREAM tiny-policy   4-threads/off       2000.79 items/s  241 MB
+STREAM tiny-policy   4-processes/on       137.92 items/s  156 MB
+STREAM tiny-policy   4-processes/off     8426.24 items/s  141 MB
+STREAM tiny-policy   batch4/on           2111.71 items/s  237 MB
+STREAM tiny-policy   batch4/off          6026.06 items/s  233 MB
+STREAM tiny-policy   batch16/on          7179.68 items/s  237 MB
+STREAM tiny-policy   batch16/off        17643.50 items/s  233 MB
+STREAM-BEST tiny-policy   best 4-way / best one-stream = 3.48x
+STREAM dlrm          one-stream/on        144.01 items/s  263 MB
+STREAM dlrm          one-stream/off       339.56 items/s  258 MB
+STREAM dlrm          4-threads/on         231.32 items/s  272 MB
+STREAM dlrm          4-threads/off        213.48 items/s  267 MB
+STREAM dlrm          4-processes/on        69.45 items/s  178 MB
+STREAM dlrm          4-processes/off     1036.30 items/s  163 MB
+STREAM dlrm          batch4/on            480.30 items/s  263 MB
+STREAM dlrm          batch4/off           840.31 items/s  259 MB
+STREAM dlrm          batch16/on          1261.46 items/s  265 MB
+STREAM dlrm          batch16/off         3016.58 items/s  260 MB
+STREAM-BEST dlrm          best 4-way / best one-stream = 3.05x
+STREAM cnn           one-stream/on        168.38 items/s  243 MB
+STREAM cnn           one-stream/off       286.02 items/s  239 MB
+STREAM cnn           4-threads/on         277.49 items/s  258 MB
+STREAM cnn           4-threads/off        530.15 items/s  254 MB
+STREAM cnn           4-processes/on       125.98 items/s  159 MB
+STREAM cnn           4-processes/off      545.81 items/s  157 MB
+STREAM cnn           batch4/on            351.36 items/s  244 MB
+STREAM cnn           batch4/off           554.07 items/s  239 MB
+STREAM cnn           batch16/on           582.40 items/s  248 MB
+STREAM cnn           batch16/off          760.80 items/s  245 MB
+STREAM-BEST cnn           best 4-way / best one-stream = 1.91x
+STREAM mlp           one-stream/on         22.30 items/s  298 MB
+STREAM mlp           one-stream/off       116.31 items/s  267 MB
+STREAM mlp           4-threads/on          23.32 items/s  401 MB
+STREAM mlp           4-threads/off        199.33 items/s  276 MB
+STREAM mlp           4-processes/on        20.49 items/s  205 MB
+STREAM mlp           4-processes/off      221.49 items/s  169 MB
+STREAM mlp           batch4/on             82.66 items/s  300 MB
+STREAM mlp           batch4/off           121.48 items/s  268 MB
+STREAM mlp           batch16/on           216.38 items/s  299 MB
+STREAM mlp           batch16/off          309.59 items/s  268 MB
+STREAM-BEST mlp           best 4-way / best one-stream = 1.90x
+STREAM resnet        one-stream/on         37.67 items/s  254 MB
+STREAM resnet        one-stream/off        41.96 items/s  248 MB
+STREAM resnet        4-threads/on          57.83 items/s  275 MB
+STREAM resnet        4-threads/off         64.99 items/s  260 MB
+STREAM resnet        4-processes/on        41.44 items/s  234 MB
+STREAM resnet        4-processes/off       66.30 items/s  203 MB
+STREAM resnet        batch4/on             52.84 items/s  257 MB
+STREAM resnet        batch4/off            63.35 items/s  254 MB
+STREAM resnet        batch16/on            66.56 items/s  262 MB
+STREAM resnet        batch16/off           55.28 items/s  273 MB
+STREAM-BEST resnet        best 4-way / best one-stream = 1.58x
+STREAM tiny-conv1d   one-stream/on        460.07 items/s  242 MB
+STREAM tiny-conv1d   one-stream/off       862.23 items/s  238 MB
+STREAM tiny-conv1d   4-threads/on         933.00 items/s  249 MB
+STREAM tiny-conv1d   4-threads/off       1390.13 items/s  244 MB
+STREAM tiny-conv1d   4-processes/on       461.97 items/s  163 MB
+STREAM tiny-conv1d   4-processes/off     1342.45 items/s  154 MB
+STREAM tiny-conv1d   batch4/on            782.80 items/s  243 MB
+STREAM tiny-conv1d   batch4/off          1399.22 items/s  238 MB
+STREAM tiny-conv1d   batch16/on          1498.22 items/s  243 MB
+STREAM tiny-conv1d   batch16/off          266.70 items/s  239 MB
+STREAM-BEST tiny-conv1d   best 4-way / best one-stream = 1.61x
+STREAM lstm          one-stream/on          1.09 items/s  266 MB
+STREAM lstm          one-stream/off         4.98 items/s  256 MB
+STREAM lstm          4-threads/on           1.33 items/s  304 MB
+STREAM lstm          4-threads/off         10.67 items/s  263 MB
+STREAM lstm          4-processes/on         0.67 items/s  257 MB
+STREAM lstm          4-processes/off        9.49 items/s  254 MB
+STREAM lstm          batch4/on              2.36 items/s  275 MB
+STREAM lstm          batch4/off             5.95 items/s  260 MB
+STREAM lstm          batch16/on             6.14 items/s  301 MB
+STREAM lstm          batch16/off           14.26 items/s  273 MB
+STREAM-BEST lstm          best 4-way / best one-stream = 2.14x
+STREAM encoder       one-stream/on          3.09 items/s  309 MB
+STREAM encoder       one-stream/off         5.18 items/s  301 MB
+STREAM encoder       4-threads/on           2.67 items/s  332 MB
+STREAM encoder       4-threads/off          6.00 items/s  321 MB
+STREAM encoder       4-processes/on         3.17 items/s  333 MB
+STREAM encoder       4-processes/off        6.00 items/s  278 MB
+STREAM encoder       batch4/on              2.97 items/s  315 MB
+STREAM encoder       batch4/off             5.99 items/s  312 MB
+STREAM encoder       batch16/on             2.77 items/s  358 MB
+STREAM encoder       batch16/off            6.62 items/s  358 MB
+STREAM-BEST encoder       best 4-way / best one-stream = 1.16x
+STREAM mobilenet     one-stream/on          2.86 items/s  286 MB
+STREAM mobilenet     one-stream/off         2.39 items/s  277 MB
+STREAM mobilenet     4-threads/on           4.67 items/s  315 MB
+STREAM mobilenet     4-threads/off          5.00 items/s  317 MB
+STREAM mobilenet     4-processes/on         4.50 items/s  292 MB
+STREAM mobilenet     4-processes/off        4.83 items/s  267 MB
+STREAM mobilenet     batch4/on              2.65 items/s  327 MB
+STREAM mobilenet     batch4/off             3.73 items/s  318 MB
+STREAM mobilenet     batch16/on             2.86 items/s  528 MB
+STREAM mobilenet     batch16/off            1.73 items/s  688 MB
+STREAM-BEST mobilenet     best 4-way / best one-stream = 1.75x
+
+== inputs whose shape keeps changing
+SHAPES linear stack, lengths 8..135       onednn=1 mean ms per call: first pass    13.76 | later passes    10.92
+SHAPES linear stack, lengths 8..135       onednn=0 mean ms per call: first pass     7.31 | later passes     7.31
+SHAPES transformer layer, lengths 8..71   onednn=1 mean ms per call: first pass    16.44 | later passes    11.54
+SHAPES transformer layer, lengths 8..71   onednn=0 mean ms per call: first pass     7.28 | later passes     7.27
+SHAPES conv net, 64 image sizes           onednn=1 mean ms per call: first pass    15.69 | later passes     9.15
+SHAPES conv net, 64 image sizes           onednn=0 mean ms per call: first pass     9.49 | later passes     9.45
+
+== autocast, gradient clipping, EMA updates
+(autocast bf16 on a Linear also prints: 'mkldnn_matmul bf16 path needs a cpu with bf16 support')
+EXTRA clip_grad_norm_ 3 large (12.6M)   default   68.35 ms | foreach=True   69.10 ms
+EXTRA EMA update       3 large (12.6M)   mul_/add_ loop   90.67 ms | lerp_ loop   54.66 ms | _foreach_lerp_   54.29 ms
+EXTRA clip_grad_norm_ 200 small (0.8M)  default   22.18 ms | foreach=True   21.79 ms
+EXTRA EMA update       200 small (0.8M)  mul_/add_ loop   26.81 ms | lerp_ loop   14.23 ms | _foreach_lerp_   12.77 ms
+EXTRA autocast mlp b64 onednn=1 float32      99.9 ms | autocast bf16    7112.7 ms | autocast fp16     213.4 ms
+EXTRA autocast mlp b64 onednn=0 float32      50.3 ms | autocast bf16    7111.5 ms | autocast fp16     213.3 ms
+EXTRA autocast cnn b16 onednn=1 float32      35.5 ms | autocast bf16    2464.4 ms | autocast fp16 RuntimeError
+EXTRA autocast cnn b16 onednn=0 float32      48.6 ms | autocast bf16    2461.7 ms | autocast fp16     531.1 ms
+
+== preprocessing
+PRE normalise b1   naive    0.86 ms | one scale and shift, in place    0.22 ms | max diff 3.6e-07
+PRE resize 480x640 HWC -> 224 b1   float then resize   10.72 ms | resize uint8 then float    9.62 ms | contiguous first    8.57 ms | max diff 1.6e-02 (normalised units)
+PRE normalise b16  naive   20.04 ms | one scale and shift, in place   18.21 ms | max diff 3.6e-07
+PRE resize 480x640 HWC -> 224 b16  float then resize  169.03 ms | resize uint8 then float  144.62 ms | contiguous first  132.71 ms | max diff 1.7e-02 (normalised units)

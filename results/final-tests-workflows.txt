@@ -1,0 +1,40 @@
+Final Python tests on the board with fast_loader() and ParallelModel (summary lines).
+test_workflows ran three times; its choices depend on timing.
+
+=== test_workflows wf16=0
+63/63 checks passed
+=== test_fused wf16=0
+  ok   SGD contiguous_format: weights as close to float64 as the ordinary ones  (rms ordinary 1.2e-08, fused 1.2e-08, worst element ordinary 1.6e-07, fused 1.6e-07)
+  ok   AdamW contiguous_format: weights as close to float64 as the ordinary ones  (rms ordinary 1.8e-05, fused 1.9e-05, worst element ordinary 3.8e-04, fused 4.3e-04)
+  ok   SGD channels_last: weights as close to float64 as the ordinary ones  (rms ordinary 1.2e-08, fused 1.2e-08, worst element ordinary 1.6e-07, fused 1.6e-07)
+  ok   AdamW channels_last: weights as close to float64 as the ordinary ones  (rms ordinary 4.4e-05, fused 4.4e-05, worst element ordinary 1.3e-03, fused 1.3e-03)
+43/43 checks passed
+=== test_load wf16=0
+45/45 checks passed
+=== test_optimize wf16=0
+44/44 checks passed
+=== test_inference_mode wf16=0
+15/15 checks passed
+=== test_inference_mode wf16=1
+15/15 checks passed
+=== test_grad wf16=0
+26/26 checks passed
+=== test_grad wf16=1
+26/26 checks passed
+=== test_fastpath wf16=0
+46/46 checks passed
+=== test_fastpath wf16=1
+46/46 checks passed
+=== test_wcache wf16=0
+32/32 checks passed
+=== test_wcache wf16=1
+32/32 checks passed
+=== test_xproc wf16=0
+7/7 checks passed
+=== test_xproc wf16=1
+7/7 checks passed
+=== test_workflows repeat 2
+63/63 checks passed
+=== test_workflows repeat 3
+63/63 checks passed
+

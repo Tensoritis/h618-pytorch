@@ -14,6 +14,8 @@ micro-kernel tuned by measurement on this chip.
 
     opt = h618_torch.fuse_optimizer(opt) # training: PyTorch's fused step, only when safe
     model = h618_torch.load_model(Model, "model.pt")   # load without a second copy in RAM
+    loader = h618_torch.fast_loader(loader)            # same batches, for in-memory tensors
+    pm = h618_torch.ParallelModel(model, x)            # many separate inputs: pm.map(inputs)
 
     h618_torch.convert(model)            # or: swap nn.Linear for FastLinear, once
     h618_torch.compare(model, x, y)      # is it worth it for this model? which precision?
@@ -27,6 +29,7 @@ __version__ = "0.1.0"
 
 from . import wcache
 from .auto import Optimized, optimize
+from .data import FastTensorLoader, fast_loader, fast_loader_reason
 from ._lib import (H618, PRECISIONS, available, build_info, default_ctx, error, library_path)
 from .loading import load_model, save_checkpoint
 from .mode import (FastLinear, FastMode, checkpoint, convert, disable, enable, fast_mode)
@@ -35,6 +38,7 @@ from .ops import (addmm, axpy, baddbmm, bias_add, bmm, calibrate, gelu, gemm, ge
                   rmsnorm, set_enabled, set_precision, set_threads, silu, softmax, stats,
                   threshold)
 from .optim import fuse_optimizer, fused_stats, unfuse_optimizer
+from .parallel import ParallelModel
 from .tools import compare, profile
 from .wcache import prepack, set_dir as set_cache_dir
 
@@ -56,4 +60,6 @@ __all__ = [
     "optimize", "Optimized", "compare", "profile",
     # training and loading
     "fuse_optimizer", "unfuse_optimizer", "fused_stats", "load_model", "save_checkpoint",
+    # data and many inputs
+    "fast_loader", "fast_loader_reason", "FastTensorLoader", "ParallelModel",
 ]

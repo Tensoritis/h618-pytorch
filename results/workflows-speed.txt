@@ -1,0 +1,74 @@
+fast_loader() and ParallelModel, end to end on the H618 (probe/workflow_speed.py).
+Loader rows: median of 3 epochs. map() rows: mean of 2 runs, alternating with ordinary PyTorch.
+
+=== loader speed
+LOADERSPEED 16 features   n=100000 b32  fetch only   3.71 ->  0.557 s ( 6.7x) | training oneDNN on   18.66 ->  14.53 s ( 1.3x, weights identical: True) | training oneDNN off  13.97 ->   9.68 s ( 1.4x, weights identical: True)
+LOADERSPEED 16 features   n=100000 b256 fetch only   3.40 ->  0.223 s (15.3x) | training oneDNN on    6.26 ->   2.76 s ( 2.3x, weights identical: True) | training oneDNN off   5.85 ->   2.24 s ( 2.6x, weights identical: True)
+LOADERSPEED 784 features  n=20000  b32  fetch only   0.84 ->  0.164 s ( 5.1x) | training oneDNN on    5.15 ->   4.24 s ( 1.2x, weights identical: True) | training oneDNN off   4.01 ->   3.18 s ( 1.3x, weights identical: True)
+LOADERSPEED 784 features  n=20000  b128 fetch only   0.87 ->  0.082 s (10.6x) | training oneDNN on    3.80 ->   2.96 s ( 1.3x, weights identical: True) | training oneDNN off   3.29 ->   2.45 s ( 1.3x, weights identical: True)
+LOADERSPEED 3072 features n=4096   b64  fetch only   0.25 ->  0.043 s ( 5.9x) | training oneDNN on    4.04 ->   3.71 s ( 1.1x, weights identical: True) | training oneDNN off   3.21 ->   3.01 s ( 1.1x, weights identical: True)
+=== parallel speed
+option                                     inputs/s      diff  status
+one at a time, oneDNN on                     520.07   0.0e+00  ok
+one at a time, oneDNN off                   2247.03   7.5e-07  ok
+4 workers, 1 thread each, oneDNN on          745.26   0.0e+00  ok
+4 workers, 1 thread each, oneDNN off        1868.55   7.5e-07  ok
+chosen: one at a time, oneDNN off (4.32x ordinary PyTorch)
+PARALLEL tiny-policy    ordinary    539.84 -> map()   2207.18 inputs/s   4.09x  chose: one at a time, oneDNN off
+option                                     inputs/s      diff  status
+one at a time, oneDNN on                     138.36   0.0e+00  ok
+one at a time, oneDNN off                    313.72   5.6e-07  ok
+4 workers, 1 thread each, oneDNN on          207.90   0.0e+00  ok
+4 workers, 1 thread each, oneDNN off         212.58   5.6e-07  ok
+chosen: one at a time, oneDNN off (2.27x ordinary PyTorch)
+PARALLEL dlrm           ordinary    143.14 -> map()    309.70 inputs/s   2.16x  chose: one at a time, oneDNN off
+option                                     inputs/s      diff  status
+one at a time, oneDNN on                     164.37   0.0e+00  ok
+one at a time, oneDNN off                    275.19   1.2e-06  ok
+4 workers, 1 thread each, oneDNN on          286.22   0.0e+00  ok
+4 workers, 1 thread each, oneDNN off         505.85   1.2e-06  ok
+chosen: 4 workers, 1 thread each, oneDNN off (3.08x ordinary PyTorch)
+PARALLEL cnn            ordinary    152.64 -> map()    505.85 inputs/s   3.31x  chose: 4 workers, 1 thread each, oneDNN off
+option                                     inputs/s      diff  status
+one at a time, oneDNN on                      22.78   0.0e+00  ok
+one at a time, oneDNN off                    114.35   1.0e-06  ok
+4 workers, 1 thread each, oneDNN on           24.91   0.0e+00  ok
+4 workers, 1 thread each, oneDNN off         210.32   1.0e-06  ok
+chosen: 4 workers, 1 thread each, oneDNN off (9.23x ordinary PyTorch)
+PARALLEL mlp            ordinary     22.55 -> map()    211.50 inputs/s   9.38x  chose: 4 workers, 1 thread each, oneDNN off
+option                                     inputs/s      diff  status
+one at a time, oneDNN on                      37.58   0.0e+00  ok
+one at a time, oneDNN off                     42.05   6.4e-07  ok
+4 workers, 1 thread each, oneDNN on           55.75   0.0e+00  ok
+4 workers, 1 thread each, oneDNN off          62.61   6.4e-07  ok
+chosen: 4 workers, 1 thread each, oneDNN off (1.67x ordinary PyTorch)
+PARALLEL resnet         ordinary     34.72 -> map()     62.27 inputs/s   1.79x  chose: 4 workers, 1 thread each, oneDNN off
+option                                     inputs/s      diff  status
+one at a time, oneDNN on                     427.96   0.0e+00  ok
+one at a time, oneDNN off                    770.87   4.0e-07  ok
+4 workers, 1 thread each, oneDNN on          875.75   0.0e+00  ok
+4 workers, 1 thread each, oneDNN off        1176.64   4.0e-07  ok
+chosen: 4 workers, 1 thread each, oneDNN off (2.75x ordinary PyTorch)
+PARALLEL tiny-conv1d    ordinary    416.16 -> map()   1210.59 inputs/s   2.91x  chose: 4 workers, 1 thread each, oneDNN off
+option                                     inputs/s      diff  status
+one at a time, oneDNN on                       1.12   0.0e+00  ok
+one at a time, oneDNN off                      4.74   6.5e-07  ok
+4 workers, 1 thread each, oneDNN on            1.18   3.2e-07  ok
+4 workers, 1 thread each, oneDNN off          10.22   6.5e-07  ok
+chosen: 4 workers, 1 thread each, oneDNN off (9.11x ordinary PyTorch)
+PARALLEL lstm           ordinary      1.19 -> map()     10.30 inputs/s   8.67x  chose: 4 workers, 1 thread each, oneDNN off
+option                                     inputs/s      diff  status
+one at a time, oneDNN on                       3.05   0.0e+00  ok
+one at a time, oneDNN off                      5.16   6.6e-07  ok
+4 workers, 1 thread each, oneDNN on            2.94   0.0e+00  ok
+4 workers, 1 thread each, oneDNN off           5.62   6.6e-07  ok
+chosen: one at a time, oneDNN off (1.69x ordinary PyTorch)
+PARALLEL encoder        ordinary      3.08 -> map()      5.13 inputs/s   1.67x  chose: one at a time, oneDNN off
+option                                     inputs/s      diff  status
+one at a time, oneDNN on                       2.76   0.0e+00  ok
+one at a time, oneDNN off                      2.39   7.3e-11  ok
+4 workers, 1 thread each, oneDNN on            4.70   0.0e+00  ok
+4 workers, 1 thread each, oneDNN off           4.93   7.3e-11  ok
+chosen: 4 workers, 1 thread each, oneDNN off (1.79x ordinary PyTorch)
+PARALLEL mobilenet      ordinary      2.65 -> map()      4.95 inputs/s   1.87x  chose: 4 workers, 1 thread each, oneDNN off
+
