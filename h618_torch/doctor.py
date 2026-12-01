@@ -186,6 +186,34 @@ def run():
     except Exception as e:  # noqa: BLE001
         _line("fail", "self-test autograd linear+silu", repr(e))
 
+    # --- system (1 GB, SD-card swap, frequency ramp) ----------------------------------------
+    from . import memory
+    free = memory.available()
+    if free is not None:
+        _line("ok" if free >> 20 >= 400 else "warn", "free memory", f"{free >> 20} MB available",
+              "" if free >> 20 >= 400 else "training copies a model several times: close other "
+              "programs, or use a smaller batch (tune_training skips what does not fit)")
+    try:
+        swaps = [l.split() for l in open("/proc/swaps").read().splitlines()[1:]]
+        has_zram = any("zram" in s[0] for s in swaps)
+        if swaps and not has_zram:
+            _line("info", "swap", ", ".join(f"{s[0]} {int(s[2]) >> 10} MB" for s in swaps),
+                  "swap on an SD card is very slow: a working set about 400 MB over RAM took over "
+                  "two minutes to fill, and zram did not help on this 1 GB board (results/zram.txt). "
+                  "Keep training inside RAM: tune_training skips what does not fit")
+    except (OSError, IndexError, ValueError):
+        pass
+    try:
+        gov = open("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor").read().strip()
+        cur = int(open("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq").read()) // 1000
+        top = int(open("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq").read()) // 1000
+        _line("ok" if gov in ("performance",) else "info", "cpu governor",
+              f"{gov} ({cur} of {top} MHz now)",
+              "" if gov == "performance" else "informational: the clock can ramp up during a run, so "
+              "benchmarks should include a warm-up step (switching governors did not change our results)")
+    except (OSError, ValueError):
+        pass
+
     # --- calibration ------------------------------------------------------------------------
     t, lin = ops.threshold(), ops.threshold(linear=True)
     useful = min(t, lin) < (1 << 62)

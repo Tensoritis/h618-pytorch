@@ -272,6 +272,44 @@ The last row is why it measures: oneDNN off made that small LSTM's forward and b
   gradients and a training step. On a 1 GB board that limits how large a model you can tune.
   It took 9 to 85 s on these models.
 
+## Training CNNs and transformers: hand-written NEON kernels
+
+PyTorch's own training kernels for convolution, BatchNorm, pooling and GELU are not tuned for a Cortex-A53.
+`csrc/h618_conv.c`, `h618_ops.c` and `h618_train.c` add forward **and backward** kernels written in NEON
+intrinsics, and `h618_torch.kernels.patch(model)` swaps them in **only for the layers where they measured
+faster** than the better of torch's oneDNN and non-oneDNN paths. Everything else stays on torch.
+
+```python
+import h618_torch
+h618_torch.kernels.patch(model)                          # build first: sh csrc/build.sh
+loss = h618_torch.kernels.cross_entropy(model(x), y)      # fused softmax + loss + gradient, V >= 64
+```
+
+Measured on the board (4 threads, float32, ms per call, torch = the faster of oneDNN on/off):
+
+| Kernel | Where it wins | Where it does not (so it is not used) |
+|---|---|---|
+| Dense 3x3 conv (12x8 NEON implicit GEMM, fwd + both backward passes) | 1.3-2.1x on small and mid-size layers (16-128 channels), stride 1 or 2 forward | deep layers (Cin*k*k > 1152, e.g. 256 channels at 14x14: 0.81x), stride-2 backward (0.5-0.94x), 1x1 conv (0.65-0.88x) |
+| Depthwise 3x3 conv | 2.1-4.1x forward, 3.7-7.4x backward | 5x5 forward (0.83x) |
+| BatchNorm(train)+ReLU, fused | 1.4-2.4x | eval mode |
+| Max-pool 2x2 | 2.4-3.1x | other kernel sizes, ceil_mode |
+| GELU (erf) | 3.0-3.2x | |
+| GELU (tanh) / SiLU | 1.2-1.5x / 1.04-1.13x | |
+| Global average pool | 1.6-2.0x | |
+| Softmax cross-entropy (fused loss + gradient) | 1.4x for V >= 64 | V = 10 (0.9x), label smoothing / class weights |
+| LayerNorm | not used: 0.93-1.04x, torch is already as fast | |
+
+Whole training steps (SGD, batch/resolution as shown): small CNN 1.78x (b16, 32px) and 1.36x (b8, 64px);
+MobileNet-style net 1.18x (b8, 64px) and 1.37x (b4, 96px). Gradients equal torch's to about 1e-7
+(`tests/test_kernels.py`, 40 checks; `tools/h618_*_test.c`, 88 native checks). Raw output is in
+`results/kernels-*.txt`; reproduce with `python bench/bench_conv.py`, `bench/bench_trainops.py`,
+`bench/bench_conv_models.py`.
+
+Things worth knowing: the kernels run on their own thread pool / OpenMP team next to torch's, so keep
+`torch.set_num_threads(4)`; they need contiguous float32 on CPU and fall back to torch for anything else
+(dilation, groups other than 1 or depthwise, string padding, float64, inference without gradients).
+`unpatch(model)` restores the original modules exactly.
+
 ## Loading models: `load_model()`
 
 ```python
@@ -760,7 +798,7 @@ On the board:
 
 ```bash
 git clone https://github.com/Tensoritis/h618-pytorch && cd h618-pytorch
-sh csrc/build.sh test        # build, then run the C tests
+sh csrc/build.sh test        # build (incl. the NEON training kernels), then run the C tests
 pip install -e .             # in a venv that has torch
 python -m h618_torch doctor  # check the setup
 ```
@@ -823,8 +861,8 @@ The board's passive thermal trips start at 60 °C, so let it cool between runs.
 | Path | Contents |
 |---|---|
 | `csrc/` | kernel library; `gen_kernel_a53.py` generates the assembly kernel |
-| `h618_torch/` | the PyTorch package (`auto.py` is `optimize()`, `optim.py` is `fuse_optimizer()`, `loading.py` is `load_model()`, `data.py` is `fast_loader()`, `parallel.py` is `ParallelModel`, `training.py` is `tune_training()`, `losses.py` is `labelled_cross_entropy()`) |
-| `tools/` | C correctness tests and randomized stress test |
+| `h618_torch/` | the PyTorch package (`auto.py` is `optimize()`, `optim.py` is `fuse_optimizer()`, `loading.py` is `load_model()`, `data.py` is `fast_loader()`, `parallel.py` is `ParallelModel`, `training.py` is `tune_training()`, `losses.py` is `labelled_cross_entropy()`, `kernels.py` / `conv.py` / `nnops.py` / `trainops.py` are the NEON training kernels, `memory.py` is the memory guard `tune_training()` uses) |
+| `tools/` | C correctness tests and randomized stress test (`h618_conv_test.c`, `h618_ops_test.c`, `h618_train_test.c` for the training kernels) |
 | `bench/`, `tests/` | benchmarks and Python tests |
 | `probe/` | the chip microprobe, the feasibility probes, and the delay and training measurements |
 | `results/` | raw output from the board (trimmed where noted) |

@@ -1,0 +1,80 @@
+(raw log of the first tile-size run. Its depthwise section failed with "undefined symbol: h618dw_forward": the default libh618_conv.so had not been rebuilt with the depthwise code. The depthwise benchmark was rerun after a clean rebuild in kernels-conv-depthwise.txt. Defaults after this run: KC=256, GC=2.)
+h618_conv.c: In function 'fwd_worker':
+h618_conv.c:111:9: warning: 'oyj[7]' may be used uninitialized [-Wmaybe-uninitialized]
+  111 |     int oyj[NR], oxj[NR];
+      |         ^~~
+h618_conv.c:111:9: warning: 'oyj[6]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_conv.c:111:9: warning: 'oyj[5]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_conv.c:111:9: warning: 'oyj[4]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_conv.c:111:9: warning: 'oyj[3]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_conv.c:111:9: warning: 'oyj[2]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_conv.c:111:9: warning: 'oyj[1]' may be used uninitialized [-Wmaybe-uninitialized]
+== native correctness
+44/44 passed
+=== variant default k128g4
+b1 64->64 56x56 k3 s1                            19.0     24.0     13.9 (1.37x)       96.6     60.6     31.8 (1.91x)  ok
+b1 128->128 28x28 k3 s1                          20.7     17.1     14.7 (1.16x)       87.8     47.7     34.5 (1.38x)  ok
+b1 256->256 14x14 k3 s1                          21.6     15.6     21.6 (0.72x)       97.2     46.7     55.7 (0.84x)  ok
+b1 64->128 56x56 k1 s1                           25.8      3.6      4.0 (0.88x)       49.4     13.3     10.4 (1.28x)  ok
+b1 256->512 14x14 k1 s1                           6.6      3.1      4.8 (0.65x)       24.0     10.9     16.5 (0.66x)  ok
+b4 16->32 32x32 k3 s1                             5.3      5.2      2.9 (1.82x)       22.5     16.2      8.5 (1.91x)  ok
+b1 32->64 112x112 k3 s2                          12.3     14.0      8.2 (1.51x)       57.2     43.6     47.3 (0.92x)  ok
+b4 3->32 64x64 k3 s2                              3.2      1.6      0.9 (1.84x)       22.5      7.1     14.8 (0.48x)  ok
+b4 32->64 32x32 k3 s2                             5.3      5.2      2.6 (1.98x)       18.1     14.8     15.8 (0.93x)  ok
+b4 64->64 16x16 k3 s1                             6.3      6.4      4.7 (1.35x)       31.1     19.4     11.4 (1.71x)  ok
+
+depthwise                                         fwd torch/off/h618 ms                 bwd(dx+dw) torch/off/h618 ms
+Traceback (most recent call last):
+  File "/home/dietpi/a733-work/h618/fix/probe/conv_bench.py", line 75, in <module>
+    e1 = (dwf(x, w, b, s, p) - ref).abs().max().item(); e2 = (dwi(dy, w, x.shape, s, p) - xg.grad).abs().max().item(); e3 = (dww(x, dy, w.shape, s, p) - wg.grad).abs().max().i
+          ^^^^^^^^^^^^^^^^^^
+  File "/home/dietpi/a733-work/h618/fix/probe/conv_bench.py", line 64, in dwf
+    y = torch.empty(N, C, OH, OW); rc = lib.h618dw_forward(ptr(x), ptr(w), ptr(b), ptr(y), N, C, H, W, K, K, s, s, p, p, relu, nth); assert rc == 0; return y
+                                        ^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/ctypes/__init__.py", line 389, in __getattr__
+    func = self.__getitem__(name)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/ctypes/__init__.py", line 394, in __getitem__
+    func = self._FuncPtr((name_or_ordinal, self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: /home/dietpi/a733-work/h618/fix/csrc/libh618_conv.so: undefined symbol: h618dw_forward. Did you mean: 'h618conv_forward'?
+=== variant _k64g8
+layer                                              fwd torch/oneDNN-off/h618 ms       bwd(dx+dw) torch/off/h618 ms
+b1 32->32 112x112 k3 s1                          26.8     32.7     17.1 (1.56x)      118.6     86.3     40.1 (2.15x)  ok
+b1 64->64 56x56 k3 s1                            18.9     23.9     14.8 (1.27x)       96.6     59.9     32.8 (1.83x)  ok
+b1 128->128 28x28 k3 s1                          20.7     17.1     14.3 (1.20x)       87.2     48.1     33.8 (1.42x)  ok
+b1 256->256 14x14 k3 s1                          21.5     15.3     19.3 (0.79x)       97.1     46.7     59.0 (0.79x)  ok
+b1 64->128 56x56 k1 s1                           25.3      3.5      4.8 (0.73x)       48.7     12.9     11.3 (1.14x)  ok
+b1 256->512 14x14 k1 s1                           6.6      3.1      4.8 (0.65x)       24.2     11.0     16.8 (0.66x)  ok
+b4 16->32 32x32 k3 s1                             5.3      5.2      3.0 (1.75x)       22.6     16.1      8.7 (1.86x)  ok
+b1 32->64 112x112 k3 s2                          12.2     13.9      8.7 (1.39x)       56.8     44.6     47.8 (0.93x)  ok
+b4 3->32 64x64 k3 s2                              3.2      1.6      0.9 (1.89x)       22.2      7.2     15.4 (0.47x)  ok
+b4 32->64 32x32 k3 s2                             5.3      4.8      2.7 (1.77x)       18.5     14.8     16.0 (0.93x)  ok
+b4 64->64 16x16 k3 s1                             6.3      6.4      4.7 (1.34x)       29.0     19.7     11.6 (1.69x)  ok
+=== variant _k96g6
+layer                                              fwd torch/oneDNN-off/h618 ms       bwd(dx+dw) torch/off/h618 ms
+b1 32->32 112x112 k3 s1                          26.9     33.3     16.5 (1.62x)      118.4     87.1     38.6 (2.25x)  ok
+b1 64->64 56x56 k3 s1                            18.8     23.9     14.2 (1.32x)       97.7     60.9     32.1 (1.90x)  ok
+b1 128->128 28x28 k3 s1                          20.6     17.1     14.0 (1.23x)       88.4     48.7     33.3 (1.46x)  ok
+b1 256->256 14x14 k3 s1                          21.7     15.4     18.7 (0.82x)       97.4     46.3     55.0 (0.84x)  ok
+b1 64->128 56x56 k1 s1                           25.2      3.5      4.7 (0.76x)       49.5     13.3     10.3 (1.29x)  ok
+b1 256->512 14x14 k1 s1                           6.6      3.1      4.6 (0.68x)       24.1     11.0     16.8 (0.66x)  ok
+b4 16->32 32x32 k3 s1                             5.3      5.3      2.9 (1.82x)       22.8     16.1      8.5 (1.88x)  ok
+b1 32->64 112x112 k3 s2                          12.5     13.9      8.2 (1.53x)       56.9     43.5     46.8 (0.93x)  ok
+b4 3->32 64x64 k3 s2                              3.1      1.7      0.9 (1.90x)       22.8      7.2     14.7 (0.49x)  ok
+b4 32->64 32x32 k3 s2                             5.2      4.8      2.8 (1.72x)       18.5     14.7     15.9 (0.93x)  ok
+b4 64->64 16x16 k3 s1                             6.3      6.4      5.0 (1.25x)       26.7     19.6     11.6 (1.69x)  ok
+=== variant _k256g2
+layer                                              fwd torch/oneDNN-off/h618 ms       bwd(dx+dw) torch/off/h618 ms
+b1 32->32 112x112 k3 s1                          26.6     32.9     18.0 (1.48x)      118.5     84.1     40.8 (2.06x)  ok
+b1 64->64 56x56 k3 s1                            18.6     23.9     14.2 (1.32x)       97.0     60.5     32.4 (1.87x)  ok
+b1 128->128 28x28 k3 s1                          20.4     17.1     13.6 (1.26x)       87.8     48.2     33.8 (1.42x)  ok
+b1 256->256 14x14 k3 s1                          21.5     15.6     20.1 (0.77x)       96.9     46.1     53.2 (0.87x)  ok
+b1 64->128 56x56 k1 s1                           26.9      3.7      3.8 (0.96x)       49.2     12.9     11.5 (1.13x)  ok
+b1 256->512 14x14 k1 s1                           6.6      3.1      4.3 (0.73x)       24.0     11.0     16.5 (0.67x)  ok
+b4 16->32 32x32 k3 s1                             5.4      5.2      2.8 (1.88x)       22.5     16.1      8.9 (1.82x)  ok
+b1 32->64 112x112 k3 s2                          12.4     14.0      7.9 (1.58x)       56.6     43.5     48.4 (0.90x)  ok
+b4 3->32 64x64 k3 s2                              3.2      1.6      0.8 (2.05x)       21.7      7.1     14.9 (0.48x)  ok
+b4 32->64 32x32 k3 s2                             5.2      4.8      2.8 (1.74x)       18.3     14.6     16.1 (0.91x)  ok
+b4 64->64 16x16 k3 s1                             6.3      6.4      4.8 (1.30x)       26.4     19.7     11.8 (1.67x)  ok
+

@@ -17,6 +17,7 @@ micro-kernel tuned by measurement on this chip.
     loader = h618_torch.fast_loader(loader)            # same batches, for in-memory tensors
     pm = h618_torch.ParallelModel(model, x)            # many separate inputs: pm.map(inputs)
     tuned = h618_torch.tune_training(model, loss_fn, batch)   # fastest training settings
+    h618_torch.kernels.patch(model)      # NEON conv / BatchNorm+ReLU / max-pool / GELU kernels for training
 
     h618_torch.convert(model)            # or: swap nn.Linear for FastLinear, once
     h618_torch.compare(model, x, y)      # is it worth it for this model? which precision?
@@ -29,6 +30,7 @@ Anything the kernels cannot do, or problems where torch measured faster, stays i
 __version__ = "0.1.0"
 
 from . import wcache
+from . import kernels
 from .auto import Optimized, optimize
 from .data import FastTensorLoader, fast_loader, fast_loader_reason
 from ._lib import (H618, PRECISIONS, available, build_info, default_ctx, error, library_path)

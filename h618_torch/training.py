@@ -41,6 +41,7 @@ import time
 import torch
 from torch import nn
 
+from . import memory
 from .parallel import _onednn
 
 __all__ = ["tune_training", "TunedTraining"]
@@ -161,7 +162,7 @@ class TunedTraining:
 
 
 def tune_training(model, loss_fn, batch, *, tolerance=2e-3, min_gain=1.08, rounds=3,
-                  seconds=0.5, channels_last=None, seed=0):
+                  seconds=0.5, channels_last=None, seed=0, reserve_mb=96):
     """Time forward + backward of loss_fn(model, batch) under each option.
 
     tolerance      largest relative difference in the loss and in the gradients. Default
@@ -170,6 +171,9 @@ def tune_training(model, loss_fn, batch, *, tolerance=2e-3, min_gain=1.08, round
     rounds         the options are timed in turns, so that a warming chip affects all alike.
     seconds        time per option per round (at least one step).
     channels_last  None tries it for models with Conv2d, False never does.
+    reserve_mb     memory to leave free. An option is skipped, not run, when the search copy
+                   would take the board below this (measured on the default option's first
+                   run). If even the default does not fit, MemoryError is raised.
     """
     if not isinstance(model, nn.Module):
         raise TypeError("tune_training needs an nn.Module")
@@ -185,8 +189,27 @@ def tune_training(model, loss_fn, batch, *, tolerance=2e-3, min_gain=1.08, round
             options.append({"name": name, "onednn": switch, "channels_last": last, "ms": None,
                             "loss_diff": None, "grad_diff": None, "status": "ok", "times": []})
 
+    reserve = reserve_mb << 20
+    free = memory.available()
+    # copy of the model + gradients + a second set of gradients + the batch, before activations
+    floor = 3 * memory.tensors_bytes(model) + 2 * memory.tensors_bytes(batch)
+    if free is not None and free < floor + reserve:
+        raise MemoryError(f"tune_training needs about {(floor + reserve) >> 20} MB free for this "
+                          f"model, {free >> 20} MB is available: use a smaller batch or model")
+    footprint = [None]                    # peak memory of one search step, from the default option
+
+    def fits(option):
+        """None if the option may run, else why not."""
+        free_now = memory.available()
+        if footprint[0] is None or free_now is None:
+            return None
+        if free_now < footprint[0] + reserve:
+            return (f"skipped: needs ~{footprint[0] >> 20} MB, only {free_now >> 20} MB free "
+                    f"(reserve {reserve_mb} MB)")
+        return None
+
     def build(option, quiet=False):
-        gc.collect()                      # the previous copy goes first: only one at a time
+        memory.release()                  # the previous copy goes first, and its memory goes back
         replica = copy.deepcopy(model)
         replica.train(model.training)
         if quiet:
@@ -205,10 +228,18 @@ def tune_training(model, loss_fn, batch, *, tolerance=2e-3, min_gain=1.08, round
         reference = None
         for number, option in enumerate(options):          # correctness first
             replica = data = loss = None
+            memory.release()
+            why = fits(option)
+            if why:
+                option["status"] = why
+                continue
             try:
+                start = memory.peak_reset()
                 replica, data = build(option, quiet=True)
                 with _onednn(option["onednn"]):
                     loss = _measure(replica, loss_fn, fresh(data), seed)
+                    if number == 0:
+                        footprint[0] = memory.peak_since(start)
                     if number == 0:
                         reference = _results(replica, loss)
                         if not reference[1]:
@@ -226,6 +257,10 @@ def tune_training(model, loss_fn, batch, *, tolerance=2e-3, min_gain=1.08, round
             except Exception as error:  # noqa: BLE001
                 if number == 0:
                     raise
+                if isinstance(error, MemoryError) or "not enough memory" in str(error).lower():
+                    option["status"] = "skipped: ran out of memory"
+                    replica = data = loss = None
+                    continue
                 option["status"] = f"failed: {type(error).__name__}: {str(error)[:80]}"
         replica = data = loss = reference = None
 

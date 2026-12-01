@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import shutil
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,6 +58,13 @@ def run(*args):
 
 def main():
     d = tempfile.mkdtemp(prefix="h618x-")
+    try:
+        return _main(d)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)        # /tmp is RAM on these boards: do not leave 2 MB per run
+
+
+def _main(d):
     print("fresh processes")
     cold = run("--phase", d, "model-1")
     check("first process packs and writes a blob",

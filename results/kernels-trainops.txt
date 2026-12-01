@@ -1,0 +1,69 @@
+h618_conv.c: In function 'fwd_worker':
+h618_conv.c:111:9: warning: 'oyj[7]' may be used uninitialized [-Wmaybe-uninitialized]
+  111 |     int oyj[NR], oxj[NR];
+      |         ^~~
+h618_conv.c:111:9: warning: 'oyj[6]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_conv.c:111:9: warning: 'oyj[5]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_conv.c:111:9: warning: 'oyj[4]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_conv.c:111:9: warning: 'oyj[3]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_conv.c:111:9: warning: 'oyj[2]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_conv.c:111:9: warning: 'oyj[1]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_conv.c:111:9: warning: 'oyj[0]' may be used uninitialized [-Wmaybe-uninitialized]
+h618_ops.c: In function 'h618_bn_relu_backward':
+h618_ops.c:99:9: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+   99 |         if (dbeta) dbeta[c] = sdy; if (dgamma) dgamma[c] = sdyx;
+      |         ^~
+h618_ops.c:99:36: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+   99 |         if (dbeta) dbeta[c] = sdy; if (dgamma) dgamma[c] = sdyx;
+      |                                    ^~
+h618_train.c: In function 'h618_ln_backward':
+h618_train.c:122:13: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+  122 |             if (dw) dw[i] = sw; if (db) db[i] = sb;
+      |             ^~
+h618_train.c:122:33: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+  122 |             if (dw) dw[i] = sw; if (db) db[i] = sb;
+      |                                 ^~
+../tools/h618_conv_test.c:12:5: internal compiler error: in vect_transform_reduction, at tree-vect-loop.cc:7457
+0x17481f7 internal_error(char const*, ...)
+== native conv
+timeout: failed to run command './h618_conv_test': No such file or directory
+../tools/h618_ops_test.c:11:5: internal compiler error: in vect_transform_reduction, at tree-vect-loop.cc:7457
+0x17481f7 internal_error(char const*, ...)
+== native ops
+timeout: failed to run command './h618_ops_test': No such file or directory
+../tools/h618_train_test.c:20:5: internal compiler error: in vect_transform_reduction, at tree-vect-loop.cc:7457
+0x17481f7 internal_error(char const*, ...)
+== native train
+timeout: failed to run command './h618_train_test': No such file or directory
+== training kernels vs torch
+native kernels available: True
+layernorm R512 D768                        torch     5.39 ms  h618     5.80 ms  (0.93x)  err 1.2e-06  ok
+layernorm R2048 D256                       torch     6.35 ms  h618     6.10 ms  (1.04x)  err 9.5e-07  ok
+layernorm R128 D1024                       torch     2.82 ms  h618     3.05 ms  (0.93x)  err 1.4e-06  ok
+layernorm R4096 D64                        torch     3.95 ms  h618     4.11 ms  (0.96x)  err 1.2e-06  ok
+cross-entropy B64 V1000                    torch     1.93 ms  h618     1.38 ms  (1.40x)  err 4.8e-07  ok
+cross-entropy B256 V10                     torch     0.40 ms  h618     0.46 ms  (0.88x)  err 2.3e-10  ok
+cross-entropy B16 V32000                   torch     9.45 ms  h618     6.66 ms  (1.42x)  err 9.5e-07  ok
+cross-entropy B512 V100                    torch     1.57 ms  h618     1.08 ms  (1.45x)  err 1.2e-10  ok
+gelu(erf) n=262144                         torch    17.23 ms  h618     5.85 ms  (2.95x)  err 4.8e-07  ok
+gelu(tanh) n=262144                        torch     7.08 ms  h618     5.80 ms  (1.22x)  err 4.8e-07  ok
+silu n=262144                              torch     4.84 ms  h618     4.65 ms  (1.04x)  err 4.8e-07  ok
+gelu(erf) n=1048576                        torch    61.73 ms  h618    19.14 ms  (3.23x)  err 4.8e-07  ok
+gelu(tanh) n=1048576                       torch    27.02 ms  h618    18.46 ms  (1.46x)  err 5.6e-07  ok
+silu n=1048576                             torch    16.37 ms  h618    14.47 ms  (1.13x)  err 4.8e-07  ok
+global avg pool N8 C256 14x14              torch     2.81 ms  h618     1.80 ms  (1.56x)  err 6.0e-08  ok
+global avg pool N16 C512 7x7               torch     2.98 ms  h618     1.71 ms  (1.74x)  err 8.9e-08  ok
+global avg pool N8 C64 56x56               torch     7.99 ms  h618     3.96 ms  (2.02x)  err 2.2e-08  ok
+== conv + ops models
+lib available: True True
+ops check: max grad err 1.5e-07 running-stat err 1.9e-09 OK
+check (2, 5, 7, 9, 3, 1, 1, 1) err 5.7e-06 OK
+check (2, 6, 6, 10, 3, 2, 1, 6) err 4.8e-06 OK
+check (1, 4, 4, 12, 5, 1, 2, 4) err 0.0e+00 OK
+check (2, 8, 16, 13, 3, 2, 1, 1) err 7.6e-06 OK
+check (2, 3, 5, 8, 1, 1, 0, 1) err 0.0e+00 OK
+cnn b16 r32: torch oneDNN 394 ms | oneDNN-off 370 ms | h618 conv (4 patched) 210 ms  -> 1.77x | +ops (1) 208 ms -> 1.78x
+cnn b8 r64: torch oneDNN 890 ms | oneDNN-off 554 ms | h618 conv (4 patched) 415 ms  -> 1.34x | +ops (1) 409 ms -> 1.36x
+mbnet b8 r64: torch oneDNN 351 ms | oneDNN-off 283 ms | h618 conv (9 patched) 247 ms  -> 1.14x | +ops (9) 239 ms -> 1.18x
+mbnet b4 r96: torch oneDNN 316 ms | oneDNN-off 303 ms | h618 conv (9 patched) 231 ms  -> 1.31x | +ops (9) 222 ms -> 1.37x
+

@@ -224,10 +224,56 @@ def loss_function():
             check("bad arguments are refused", True, str(error)[:60])
 
 
+def memory_safety():
+    print("5. memory: ask first, skip what does not fit, give memory back")
+    from h618_torch import memory
+    free = memory.available()
+    check("MemAvailable is readable", free is None or free > 0, f"{(free or 0) >> 20} MB")
+    gained = memory.release()
+    check("release() runs", gained is None or isinstance(gained, int))
+    start = memory.peak_reset()
+    blob = torch.empty(32 << 20, dtype=torch.uint8).fill_(1)
+    peak = memory.peak_since(start)
+    check("peak_since sees a 32 MB allocation", peak is None or peak >= 28 << 20,
+          f"{(peak or 0) >> 20} MB")
+    del blob
+    check("tensors_bytes counts a module", memory.tensors_bytes(nn.Linear(10, 10)) == 440)
+    model = conv_model().train()
+    batch = (torch.randn(8, 3, 32, 32), torch.randint(0, 10, (8,)))
+    if free is not None:
+        try:
+            tune_training(model, classification, batch, reserve_mb=1 << 30, rounds=1, seconds=0.05)
+            check("an impossible reserve is refused with MemoryError", False)
+        except MemoryError as e:
+            check("an impossible reserve is refused with MemoryError", "MB free" in str(e))
+    # options that do not fit are skipped and named, the default still runs and is chosen
+    real = memory.available
+    calls = {"n": 0}
+
+    def shrinking():
+        calls["n"] += 1
+        return real() if calls["n"] <= 2 else 1 << 20      # the board "runs out" after the first option
+    memory.available = shrinking
+    try:
+        tuned = tune_training(model, classification, batch, reserve_mb=8, rounds=1, seconds=0.05)
+    finally:
+        memory.available = real
+    skipped = [r for r in tuned.results if r["status"].startswith("skipped")]
+    check("options that do not fit are skipped, with the reason", len(skipped) >= 1
+          or memory.peak_reset() is None, [r["status"][:40] for r in tuned.results])
+    check("the default is kept when the rest are skipped", tuned.name == "oneDNN on"
+          or not skipped, tuned.name)
+    # a normal run keeps working and skips nothing on a board with room
+    tuned = tune_training(model, classification, batch, rounds=1, seconds=0.05)
+    check("with room, nothing is skipped",
+          all(not r["status"].startswith("skipped") for r in tuned.results))
+
+
 def main():
     trains_the_same(*leaves_alone())
     other_models()
     loss_function()
+    memory_safety()
     print(f"{_checks - _fail}/{_checks} checks passed")
     return 1 if _fail else 0
 

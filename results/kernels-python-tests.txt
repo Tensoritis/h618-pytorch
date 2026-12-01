@@ -1,0 +1,50 @@
+native libraries: True True True
+  ok   all three native libraries loaded
+
+convolution
+  ok   conv N2 5->7 9x9 k3 s1 p1 g1  (max rel err 3.1e-07)
+  ok   conv N2 8->16 13x11 k3 s2 p1 g1  (max rel err 3.2e-07)
+  ok   conv N1 3->8 17x17 k5 s1 p2 g1  (max rel err 4.0e-07)
+  ok   conv N2 16->16 12x12 k3 s1 p0 g1  (max rel err 5.8e-07)
+  ok   conv N3 6->6 10x10 k3 s2 p1 g6  (max rel err 2.8e-07)
+  ok   conv N2 4->4 15x15 k3 s1 p1 g4  (max rel err 3.1e-07)
+  ok   conv N1 7->7 8x8 k3 s1 p1 g7  (max rel err 1.9e-07)
+  ok   conv N2 6->8 9x9 k1 s1 p0 g1  (max rel err 0.0e+00)
+  ok   conv N2 6->8 9x9 k3 s1 p1 g2  (max rel err 0.0e+00)
+  ok   conv N1 300->8 6x6 k3 s1 p1 g1  (max rel err 0.0e+00)
+  ok   conv no bias  (max rel err 4.3e-07)
+  ok   conv dilation 2 (falls back)  (max rel err 0.0e+00)
+  ok   non-contiguous input
+  ok   float64 falls back
+  ok   string padding falls back
+
+batch-norm + ReLU + max-pool
+  ok   patch counted modules  (7)
+  ok   train step 0: gradients equal torch  (1.2e-07)
+  ok   train step 1: gradients equal torch  (1.2e-07)
+  ok   train step 2: gradients equal torch  (2.1e-07)
+  ok   BN 1 running stats equal torch
+  ok   BN 5 running stats equal torch
+  ok   eval mode output equals torch
+  ok   unpatch restores forwards
+  ok   max-pool tie-breaking equals torch
+  ok   max-pool odd size
+  ok   max-pool ceil_mode falls back
+
+GELU, SiLU, global average pool, cross-entropy
+  ok   gelu (erf)  (max rel err 1.1e-07)
+  ok   gelu (tanh)  (max rel err 6.3e-07)
+  ok   silu  (max rel err 7.0e-08)
+  ok   gelu/silu extremes finite
+  ok   global average pool  (max rel err 4.5e-08)
+  ok   cross-entropy  (max rel err 1.9e-09)
+  ok   cross-entropy with ignored labels  (max rel err 3.7e-09)
+  ok   cross-entropy: every label ignored gives 0 loss and 0 gradient
+  ok   cross-entropy rejects out-of-range labels
+  ok   cross-entropy small vocab goes to torch (bit-identical)
+  ok   no-grad inference uses torch
+  ok   trainops.patch counts
+  ok   trainops.unpatch restores
+
+40/40 passed
+

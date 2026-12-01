@@ -4,6 +4,9 @@ csrc/*.so
 csrc/*.dylib
 csrc/*.o
 csrc/h618_test
+csrc/h618_conv_test
+csrc/h618_ops_test
+csrc/h618_train_test
 csrc/h618_stress
 csrc/bench_kernels
 csrc/h618_test.exe

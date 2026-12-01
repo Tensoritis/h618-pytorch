@@ -1,0 +1,12 @@
+lib available: True True
+ops check: max grad err 1.5e-07 running-stat err 1.9e-09 OK
+check (2, 5, 7, 9, 3, 1, 1, 1) err 5.7e-06 OK
+check (2, 6, 6, 10, 3, 2, 1, 6) err 4.8e-06 OK
+check (1, 4, 4, 12, 5, 1, 2, 4) err 0.0e+00 OK
+check (2, 8, 16, 13, 3, 2, 1, 1) err 7.6e-06 OK
+check (2, 3, 5, 8, 1, 1, 0, 1) err 0.0e+00 OK
+cnn b16 r32: torch oneDNN 394 ms | oneDNN-off 370 ms | h618 conv (4 patched) 209 ms  -> 1.77x | +ops (1) 208 ms -> 1.78x
+cnn b8 r64: torch oneDNN 898 ms | oneDNN-off 554 ms | h618 conv (4 patched) 416 ms  -> 1.33x | +ops (1) 409 ms -> 1.36x
+mbnet b8 r64: torch oneDNN 350 ms | oneDNN-off 281 ms | h618 conv (9 patched) 247 ms  -> 1.14x | +ops (9) 240 ms -> 1.17x
+mbnet b4 r96: torch oneDNN 318 ms | oneDNN-off 302 ms | h618 conv (9 patched) 230 ms  -> 1.31x | +ops (9) 219 ms -> 1.38x
+
