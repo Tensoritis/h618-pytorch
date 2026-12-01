@@ -5,6 +5,7 @@
     ops.unpatch(model)
 """
 import ctypes
+import types
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -77,28 +78,35 @@ def _mp_ok(m, x):
     return (available() and k == 2 and s == 2 and pd == 0 and m.dilation == 1 and not m.ceil_mode and not m.return_indices
             and x.dtype == torch.float32 and x.dim() == 4 and x.shape[2] >= 2 and x.shape[3] >= 2 and x.device.type == "cpu")
 
+def _bn_forward_impl(self, x, relu):
+    if not _bn_ok(self, x):
+        y = self._h618_bn_orig(x)
+        return F.relu(y) if relu else y
+    return bn_relu(x, self, relu)
+
+def _bn_relu_forward(self, x): return _bn_forward_impl(self, x, True)
+def _bn_forward(self, x): return _bn_forward_impl(self, x, False)
+def _identity_forward(self, x): return x
+
+def _mp_forward(self, x):
+    return _MaxPool2.apply(x) if _mp_ok(self, x) else self._h618_mp_orig(x)
+
 def patch(model):
-    """returns number of replaced/fused modules"""
+    """returns number of replaced/fused modules. Replacements are bound methods (deepcopy-safe)."""
     n = 0
-    def bn_fwd(mod, relu):
-        def f(x):
-            if not _bn_ok(mod, x): 
-                y = mod._h618_bn_orig(x); return F.relu(y) if relu else y
-            return bn_relu(x, mod, relu)
-        return f
+    mt = types.MethodType
     for parent in model.modules():
         if isinstance(parent, nn.Sequential):
             ch = list(parent._modules.items())
             for i, (name, m) in enumerate(ch):
                 if isinstance(m, nn.BatchNorm2d) and not hasattr(m, "_h618_bn_orig") and i + 1 < len(ch) and isinstance(ch[i + 1][1], nn.ReLU):
-                    m._h618_bn_orig = m.forward; m.forward = bn_fwd(m, True)
-                    r = ch[i + 1][1]; r._h618_relu_orig = r.forward; r.forward = lambda x: x; n += 1
+                    m._h618_bn_orig = m.forward; m.forward = mt(_bn_relu_forward, m)
+                    r = ch[i + 1][1]; r._h618_relu_orig = r.forward; r.forward = mt(_identity_forward, r); n += 1
     for m in model.modules():
         if isinstance(m, nn.BatchNorm2d) and not hasattr(m, "_h618_bn_orig"):
-            m._h618_bn_orig = m.forward; m.forward = bn_fwd(m, False); n += 1
+            m._h618_bn_orig = m.forward; m.forward = mt(_bn_forward, m); n += 1
         elif isinstance(m, nn.MaxPool2d) and not hasattr(m, "_h618_mp_orig"):
-            m._h618_mp_orig = m.forward
-            m.forward = (lambda mod: (lambda x: _MaxPool2.apply(x) if _mp_ok(mod, x) else mod._h618_mp_orig(x)))(m); n += 1
+            m._h618_mp_orig = m.forward; m.forward = mt(_mp_forward, m); n += 1
     return n
 
 def unpatch(model):

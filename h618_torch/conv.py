@@ -8,6 +8,7 @@ was measured faster than torch (oneDNN on or off); everything else falls back to
     conv.unpatch(model)
 """
 import ctypes
+import types
 import torch
 import torch.nn.functional as F
 
@@ -98,13 +99,17 @@ def conv2d(x, w, b=None, stride=1, padding=0, dilation=1, groups=1):
         return F.conv2d(x, w, b, stride, padding, dilation, groups)
     return _Conv.apply(x, w, b, st, tuple(pd), kind)
 
+def _conv_forward(self, x):
+    return conv2d(x, self.weight, self.bias, self.stride, self.padding, self.dilation, self.groups)
+
 def patch(model):
-    """Replace forward of eligible nn.Conv2d modules (zero padding only). Returns count patched."""
+    """Replace forward of eligible nn.Conv2d modules (zero padding only). Returns count patched.
+    The replacement is a bound method, so copy.deepcopy(model) copies it correctly."""
     n = 0
     for m in model.modules():
         if isinstance(m, torch.nn.Conv2d) and m.padding_mode == "zeros" and not isinstance(m.padding, str) and not hasattr(m, "_h618_orig"):
             m._h618_orig = m.forward
-            m.forward = (lambda mod: (lambda x: conv2d(x, mod.weight, mod.bias, mod.stride, mod.padding, mod.dilation, mod.groups)))(m)
+            m.forward = types.MethodType(_conv_forward, m)
             n += 1
     return n
 

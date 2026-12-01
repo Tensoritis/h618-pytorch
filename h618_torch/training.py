@@ -41,6 +41,7 @@ import time
 import torch
 from torch import nn
 
+from . import kernels as _kernels
 from . import memory
 from .parallel import _onednn
 
@@ -123,18 +124,23 @@ class TunedTraining:
     """What tune_training() returns.
 
     .onednn, .channels_last   the chosen settings
+    .kernels                  True if the NEON training kernels (h618_torch.kernels) were chosen
     .speedup                  forward plus backward, against default PyTorch, as measured
     .results                  one row per option
     """
 
     def __init__(self, row, speedup, results):
         self.onednn, self.channels_last = row["onednn"], row["channels_last"]
+        self.kernels = row.get("kernels", False)
         self.name, self.speedup, self.results = row["name"], speedup, results
 
     def prepare(self, model):
-        """Put the model in the chosen memory format, in place, and return it."""
+        """Put the model in the chosen memory format and, if chosen, swap in the NEON kernels
+        (h618_torch.kernels.patch), in place, and return it."""
         if self.channels_last:
             model.to(memory_format=torch.channels_last)
+        if self.kernels:
+            _kernels.patch(model)
         return model
 
     def batch(self, batch):
@@ -162,7 +168,7 @@ class TunedTraining:
 
 
 def tune_training(model, loss_fn, batch, *, tolerance=2e-3, min_gain=1.08, rounds=3,
-                  seconds=0.5, channels_last=None, seed=0, reserve_mb=96):
+                  seconds=0.5, channels_last=None, kernels=None, seed=0, reserve_mb=96):
     """Time forward + backward of loss_fn(model, batch) under each option.
 
     tolerance      largest relative difference in the loss and in the gradients. Default
@@ -171,6 +177,8 @@ def tune_training(model, loss_fn, batch, *, tolerance=2e-3, min_gain=1.08, round
     rounds         the options are timed in turns, so that a warming chip affects all alike.
     seconds        time per option per round (at least one step).
     channels_last  None tries it for models with Conv2d, False never does.
+    kernels        None tries the NEON training kernels (h618_torch.kernels) when they are built and
+                   the model has a layer they replace, False never does.
     reserve_mb     memory to leave free. An option is skipped, not run, when the search copy
                    would take the board below this (measured on the default option's first
                    run). If even the default does not fit, MemoryError is raised.
@@ -186,7 +194,13 @@ def tune_training(model, loss_fn, batch, *, tolerance=2e-3, min_gain=1.08, round
     for last in layouts:
         for switch in dict.fromkeys((default_switch, False)):
             name = f"oneDNN {'on' if switch else 'off'}" + (", channels_last" if last else "")
-            options.append({"name": name, "onednn": switch, "channels_last": last, "ms": None,
+            options.append({"name": name, "onednn": switch, "channels_last": last, "kernels": False, "ms": None,
+                            "loss_diff": None, "grad_diff": None, "status": "ok", "times": []})
+    replaceable = (nn.Conv2d, nn.BatchNorm2d, nn.MaxPool2d, nn.GELU, nn.SiLU, nn.AdaptiveAvgPool2d)
+    if kernels is not False and any(_kernels.available().values()) and any(isinstance(m, replaceable) for m in model.modules()):
+        for switch in dict.fromkeys((default_switch, False)):
+            options.append({"name": f"oneDNN {'on' if switch else 'off'}, h618 kernels", "onednn": switch,
+                            "channels_last": False, "kernels": True, "ms": None,
                             "loss_diff": None, "grad_diff": None, "status": "ok", "times": []})
 
     reserve = reserve_mb << 20
@@ -216,6 +230,8 @@ def tune_training(model, loss_fn, batch, *, tolerance=2e-3, min_gain=1.08, round
             _quiet_dropout(replica)
         if option["channels_last"]:
             replica.to(memory_format=torch.channels_last)
+        if option["kernels"]:
+            _kernels.patch(replica)
         data = _channels_last(batch) if option["channels_last"] else batch
         return replica, data
 

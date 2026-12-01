@@ -145,7 +145,8 @@ them and uses them only where they win on your model.
 `THP_MEM_ALLOC_ENABLE=1`, glibc huge pages (`glibc.malloc.hugetlb=1`), raising glibc's mmap and
 trim thresholds, and `LRU_CACHE_CAPACITY=1024` each changed times by about 6% or less, in both
 directions, across the sweep (`results/sweep-options.txt`). `torch.compile` could not build C++ on this image because
-`Python.h` is missing (`sudo apt install python3-dev` should provide it; we did not test that).
+`Python.h` is missing. We have since installed `python3-dev` and retried: a two-layer MLP had still not
+finished compiling after 13 minutes (one compile thread, 800 MB cap), so inductor is not usable on this board.
 It ran only for the LSTM and `nn.TransformerEncoder`, and gave no speedup there. No ONNX Runtime
 or ExecuTorch was installed, so we did not measure them.
 
@@ -304,6 +305,9 @@ MobileNet-style net 1.18x (b8, 64px) and 1.37x (b4, 96px). Gradients equal torch
 (`tests/test_kernels.py`, 40 checks; `tools/h618_*_test.c`, 88 native checks). Raw output is in
 `results/kernels-*.txt`; reproduce with `python bench/bench_conv.py`, `bench/bench_trainops.py`,
 `bench/bench_conv_models.py`.
+
+`tune_training()` now also times the kernels (options named `... h618 kernels`); if they win, `tuned.prepare(model)` patches the model for you.
+Patched forwards are bound methods, so `copy.deepcopy(model)` of a patched model is safe.
 
 Things worth knowing: the kernels run on their own thread pool / OpenMP team next to torch's, so keep
 `torch.set_num_threads(4)`; they need contiguous float32 on CPU and fall back to torch for anything else

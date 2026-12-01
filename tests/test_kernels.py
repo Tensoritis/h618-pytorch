@@ -117,6 +117,19 @@ check("max-pool tie-breaking equals torch", torch.equal(xz.grad, xr.grad))
 check("max-pool odd size", nnops._MaxPool2.apply(torch.randn(1, 1, 7, 9)).shape == (1, 1, 3, 4))
 check("max-pool ceil_mode falls back", nn.Sequential(nn.MaxPool2d(2, ceil_mode=True))(torch.randn(1, 1, 7, 7)).shape == (1, 1, 4, 4))
 
+print("\ndeepcopy of a patched model")
+src = make()
+conv.patch(src)
+nnops.patch(src)
+dup = copy.deepcopy(src)
+xx = torch.randn(2, 3, 13, 13)
+before = src(xx).detach().clone()
+with torch.no_grad():
+    for p in dup.parameters():
+        p.add_(1.0)                      # changing the copy must not change the original
+check("deepcopy of a patched model does not share weights", torch.equal(src(xx).detach(), before) and not torch.equal(dup(xx).detach(), before))
+check("deepcopy keeps its own patch (forward is bound to the copy)", all(m.forward.__self__ is m for m in dup.modules() if "forward" in m.__dict__))
+
 print("\nGELU, SiLU, global average pool, cross-entropy")
 x = torch.randn(1000) * 3
 dy = torch.randn(1000)
@@ -151,6 +164,27 @@ keep = copy.deepcopy(mod)
 check("trainops.patch counts", trainops.patch(mod) == 3)
 trainops.unpatch(mod)
 check("trainops.unpatch restores", all("forward" not in m.__dict__ for m in mod.modules()) and str(mod) == str(keep))
+
+print("\ntune_training tries the kernels")
+from h618_torch import tune_training  # noqa: E402
+net = nn.Sequential(nn.Conv2d(3, 16, 3, 1, 1), nn.BatchNorm2d(16), nn.ReLU(), nn.MaxPool2d(2),
+                    nn.Conv2d(16, 16, 3, 1, 1), nn.BatchNorm2d(16), nn.ReLU(), nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(16, 5))
+bx, by = torch.randn(8, 3, 32, 32), torch.randint(0, 5, (8,))
+before = copy.deepcopy(net.state_dict())
+tuned = tune_training(net, lambda m, b: F.cross_entropy(m(b[0]), b[1]), (bx, by), seconds=0.1, rounds=1)
+names = [r["name"] for r in tuned.results]
+check("kernel options are in the search", any("h618 kernels" in n for n in names), "; ".join(names))
+rows = [r for r in tuned.results if r.get("kernels")]
+check("kernel options agree with default PyTorch or are skipped", all(r["status"] == "ok" or r["status"].startswith("skipped") for r in rows),
+      "; ".join(r["status"] for r in rows))
+check("the search left the model untouched", all(torch.equal(before[k], v) for k, v in net.state_dict().items()) and not hasattr(net[0], "_h618_orig"))
+tuned.prepare(net)
+check("prepare() patches only if the kernels were chosen", hasattr(net[0], "_h618_orig") == tuned.kernels)
+conv.unpatch(net)
+nnops.unpatch(net)
+trainops.unpatch(net)
+tuned2 = tune_training(net, lambda m, b: F.cross_entropy(m(b[0]), b[1]), (bx, by), seconds=0.05, rounds=1, kernels=False)
+check("kernels=False leaves them out", not any("h618 kernels" in r["name"] for r in tuned2.results))
 
 print(f"\n{_checks - _fail}/{_checks} passed")
 sys.exit(1 if _fail else 0)

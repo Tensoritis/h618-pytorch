@@ -8,6 +8,7 @@ inference and anything unsupported goes to torch (or the library's forward kerne
     trainops.unpatch(model)
 """
 import ctypes
+import types
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -114,20 +115,25 @@ def cross_entropy(logits, labels, ignore_index=-100):
     return F.cross_entropy(logits, labels, ignore_index=ignore_index)
 
 
+def _gelu_forward(self, x): return gelu(x, self.approximate)
+def _silu_forward(self, x): return silu(x)
+def _gap_forward(self, x): return global_avg_pool(x)
+
 def patch(model):
-    """Replace forwards of nn.GELU, nn.SiLU and nn.AdaptiveAvgPool2d(1) (measured faster than torch). Returns count."""
+    """Replace forwards of nn.GELU, nn.SiLU and nn.AdaptiveAvgPool2d(1) (measured faster than torch). Returns count.
+    Replacements are bound methods, so copy.deepcopy(model) copies them correctly."""
     n = 0
     for m in model.modules():
         if hasattr(m, "_h618_train_orig"): continue
         f = None
         if isinstance(m, nn.GELU):
-            f = (lambda mod: lambda x: gelu(x, mod.approximate))(m)
+            f = _gelu_forward
         elif isinstance(m, nn.SiLU) and not m.inplace:
-            f = lambda x: silu(x)
+            f = _silu_forward
         elif isinstance(m, nn.AdaptiveAvgPool2d) and (m.output_size in (1, (1, 1))):
-            f = lambda x: global_avg_pool(x)
+            f = _gap_forward
         if f is not None:
-            m._h618_train_orig = m.forward; m.forward = f; n += 1
+            m._h618_train_orig = m.forward; m.forward = types.MethodType(f, m); n += 1
     return n
 
 def unpatch(model):

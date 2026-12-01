@@ -1,0 +1,16 @@
+/usr/bin/g++
+/usr/bin/gcc
+g++ (Debian 12.2.0-14+deb12u1) 12.2.0
+ls: cannot access '/usr/include/python3*/Python.h': No such file or directory
+torch 2.15.0+cpu threads 4
+Terminated
+
+--- after apt install python3-dev (single compile thread, 800 MB cap, 800 s limit) ---
+Setting up libpython3-dev:arm64 (3.11.2-1+b1) ...
+Setting up python3.11-dev (3.11.2-6+deb12u9) ...
+Setting up python3-dev (3.11.2-1+b1) ...
+Processing triggers for libc-bin (2.36-9+deb12u13) ...
+/usr/include/python3.11/Python.h
+torch 2.15.0+cpu threads 4
+Terminated
+

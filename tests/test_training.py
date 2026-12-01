@@ -67,7 +67,9 @@ def leaves_alone():
     check("a model with dropout can still be offered channels_last",
           all(r["status"] == "ok" for r in tuned.results), str([r["status"] for r in tuned.results]))
     check("the dropout of the user's model is still switched on", model[3].training)
-    check("four options for a convolution model", len(tuned.results) == 4, str([r["name"] for r in tuned.results]))
+    plain = [r for r in tuned.results if not r.get("kernels")]
+    check("four plain options for a convolution model (plus two with the NEON kernels, when built)",
+          len(plain) == 4 and len(tuned.results) in (4, 6), str([r["name"] for r in tuned.results]))
     check("every option kept passed the comparison",
           all(r["grad_diff"] <= 2e-3 for r in tuned.results if r["status"] == "ok"))
     check("the chosen option is a passing one",

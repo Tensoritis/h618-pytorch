@@ -1,0 +1,20 @@
+== tuner
+=== cnn batch (16, 3, 32, 32)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                             397.29    0.0e+00    0.0e+00  ok
+oneDNN off                            369.56    0.0e+00    1.8e-05  ok
+oneDNN on, channels_last              297.90    0.0e+00    1.2e-06  ok
+oneDNN off, channels_last             373.68    0.0e+00    1.8e-05  ok
+oneDNN on, h618 kernels               211.22    0.0e+00    8.1e-07  ok
+oneDNN off, h618 kernels              209.46    0.0e+00    8.1e-07  ok
+chosen: oneDNN off, h618 kernels (1.90x default PyTorch, forward + backward)
+=== mobilenet-ish batch (8, 3, 64, 64)
+option                               ms/step  loss diff  grad diff  status
+oneDNN on                             350.52    0.0e+00    0.0e+00  ok
+oneDNN off                            282.41    0.0e+00    3.9e-07  ok
+oneDNN on, channels_last              434.48    0.0e+00    2.5e-05  ok
+oneDNN off, channels_last             877.90    0.0e+00    2.5e-05  ok
+oneDNN on, h618 kernels               240.03    0.0e+00    3.4e-07  ok
+oneDNN off, h618 kernels              144.80    0.0e+00    2.5e-05  ok
+chosen: oneDNN off, h618 kernels (2.42x default PyTorch, forward + backward)
+

@@ -1,0 +1,10 @@
+== training tests
+  ok   every option kept passed the comparison
+  ok   an impossible reserve is refused with MemoryError
+57/57 checks passed
+== kernel tests
+47/47 passed
+== workflows
+  ok   an index out of range raises IndexError  (IndexError)
+63/63 checks passed
+
