@@ -378,6 +378,10 @@ A second roofline survey (`bench/op_roofline2.py`, `results/roofline2.txt`) foun
 
 The random generators use their own generator seeded from torch's, so `torch.manual_seed` reproduces runs but the numbers are not torch's. Measured and **not faster than torch**: exp 0.82x, log 0.79x, sqrt 1.03x, gather 0.67-0.79x, masked_fill with a broadcast mask 0.94x. Those are in `elem2` and tested but you should leave them to torch. `tests/test_elem2.py` runs 139 checks.
 
+## Conv1d: `h618_torch.seq`
+
+oneDNN's 1-D convolution is slow on this chip for sequences up to 2048 long. `seq.conv1d(...)` / `seq.patch(model)` run those on PyTorch's native path: 1.1-2.6x forward and 1.0-1.3x forward+backward (`results/kernels-seq.txt`). Depthwise (grouped) and longer sequences stay on torch's default, where it was equal or faster. An unfold + matmul version lost for K>=5 and was dropped. The same survey found nothing to gain in scaled_dot_product_attention (torch's fused version is 1.5-7x faster than a hand-written matmul/softmax/matmul), `group_norm`, `layer_norm` or linear layers (`results/probe-conv1d-attention.txt`).
+
 ## Loading models: `load_model()`
 
 ```python

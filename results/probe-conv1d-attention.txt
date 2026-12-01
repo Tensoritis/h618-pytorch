@@ -1,0 +1,64 @@
+tar: h618/fix/bench/probe_conv1d_attn.py: time stamp 2026-12-01 18:16:44 is 0.687985149 s in the future
+[bridge] sent 1 files
+-- conv1d B4 C64 O64 L1024 K3
+torch conv1d (oneDNN)                           11.93 ms
+torch conv1d (oneDNN off)                        8.13 ms   1.47x
+unfold + matmul                                 13.03 ms   0.92x
+shifted-stack + batched matmul                   9.93 ms   1.20x
+sum of K shifted matmuls                        14.03 ms   0.85x
+conv2d (1,K) oneDNN                             11.77 ms   1.01x
+  max err unfold: 4.57763671875e-05  stack: 4.57763671875e-05
+-- conv1d B8 C128 O128 L256 K5
+torch conv1d (oneDNN)                           29.90 ms
+torch conv1d (oneDNN off)                       23.63 ms   1.27x
+unfold + matmul                                 45.23 ms   0.66x
+shifted-stack + batched matmul                  25.61 ms   1.17x
+sum of K shifted matmuls                        38.24 ms   0.78x
+conv2d (1,K) oneDNN                             29.96 ms   1.00x
+  max err unfold: 0.00014495849609375  stack: 0.00012969970703125
+-- conv1d B2 C32 O64 L4000 K9
+torch conv1d (oneDNN)                           34.16 ms
+torch conv1d (oneDNN off)                       41.17 ms   0.83x
+unfold + matmul                                 27.08 ms   1.26x
+shifted-stack + batched matmul                  33.56 ms   1.02x
+sum of K shifted matmuls                        52.71 ms   0.65x
+conv2d (1,K) oneDNN                             33.98 ms   1.01x
+  max err unfold: 6.866455078125e-05  stack: 5.340576171875e-05
+-- conv1d B4 C64 O64 L1024 K1
+torch conv1d (oneDNN)                            7.93 ms
+torch conv1d (oneDNN off)                        2.88 ms   2.76x
+unfold + matmul                                  6.72 ms   1.18x
+shifted-stack + batched matmul                   4.37 ms   1.82x
+sum of K shifted matmuls                         4.45 ms   1.78x
+conv2d (1,K) oneDNN                              7.87 ms   1.01x
+  max err unfold: 0.0  stack: 0.0
+-- attention
+B4 H8 T64 D32
+sdpa                                             1.96 ms
+manual matmul/softmax/matmul                    14.06 ms   0.14x
+sdpa causal                                      2.15 ms
+manual causal                                   14.82 ms
+B2 H8 T256 D64
+sdpa                                            18.61 ms
+manual matmul/softmax/matmul                    34.08 ms   0.55x
+sdpa causal                                     20.23 ms
+manual causal                                   38.76 ms
+B1 H4 T512 D64
+sdpa                                            19.96 ms
+manual matmul/softmax/matmul                    30.02 ms   0.66x
+sdpa causal                                     21.66 ms
+manual causal                                   35.04 ms
+-- norms / misc
+instance_norm                                    7.21 ms
+group_norm(8)                                    2.96 ms
+layer_norm 1024                                  5.42 ms
+cross_entropy 4096x1000                         30.82 ms
+adaptive_avg_pool 7x7                            2.52 ms
+adaptive_max_pool 1x1                            2.09 ms
+max over dim (1,)                                1.14 ms
+sum dim0 of 4096x256                           100.91 ms
+sigmoid 1M                                       6.07 ms
+add bias+relu inplace                            7.64 ms
+linear 512x1024x1024 fwd                       132.84 ms
+bmm 8x128x64 @ 8x64x128                         13.37 ms
+
