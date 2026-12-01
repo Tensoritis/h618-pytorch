@@ -30,7 +30,7 @@ Anything the kernels cannot do, or problems where torch measured faster, stays i
 __version__ = "0.1.0"
 
 from . import wcache
-from . import kernels
+from . import kernels, elem
 from .auto import Optimized, optimize
 from .data import FastTensorLoader, fast_loader, fast_loader_reason
 from ._lib import (H618, PRECISIONS, available, build_info, default_ctx, error, library_path)

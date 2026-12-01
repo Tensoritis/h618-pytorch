@@ -12,6 +12,7 @@ $CC $FLAGS -fPIC -shared -o libh618_neon.so h618_neon.c -lm
 $CC $FLAGS -fPIC -shared -o libh618_conv.so h618_conv.c
 $CC $FLAGS -fopenmp -fPIC -shared -o libh618_ops.so h618_ops.c -lm
 $CC $FLAGS -fopenmp -fPIC -shared -o libh618_train.so h618_train.c -lm
+$CC $FLAGS -fopenmp -fPIC -shared -o libh618_elem.so h618_elem.c -lm
 case "${1:-}" in
   test)
     $CC $FLAGS -I. -o h618_test ../tools/h618_test.c -L. -lh618_neon -Wl,-rpath,'$ORIGIN' -lm

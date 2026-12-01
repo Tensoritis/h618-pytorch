@@ -1,0 +1,67 @@
+tar: h618/fix/csrc/h618_elem.c: time stamp 2026-12-01 17:30:44 is 0.483917715 s in the future
+tar: h618/fix/h618_torch/elem.py: time stamp 2026-12-01 17:30:44 is 0.482955382 s in the future
+tar: h618/fix/tests/test_elem.py: time stamp 2026-12-01 17:30:44 is 0.48249959 s in the future
+tar: h618/fix/bench/bench_elem.py: time stamp 2026-12-01 17:30:44 is 0.48212834 s in the future
+[bridge] sent 4 files
+== build
+== tests
+229 checks, 0 failures
+== bench
+sigmoid 512K fwd+bwd               torch     7.48 ms | ours    11.41 ms |  0.66x
+tanh 512K fwd+bwd                  torch    10.41 ms | ours    11.68 ms |  0.89x
+leaky_relu 512K fwd+bwd            torch     5.59 ms | ours     8.00 ms |  0.70x
+elu 512K fwd+bwd                   torch    12.34 ms | ours    10.49 ms |  1.18x
+hardswish 512K fwd+bwd             torch     5.89 ms | ours     7.88 ms |  0.75x
+mish 512K fwd+bwd                  torch    32.09 ms | ours    12.47 ms |  2.57x
+softplus 512K fwd+bwd              torch    14.32 ms | ours    14.02 ms |  1.02x
+softmax 4096x256                   torch    17.73 ms | ours    18.10 ms |  0.98x
+softmax attn 8x64x64 x16           torch    10.35 ms | ours    10.36 ms |  1.00x
+log_softmax 1024x1000              torch    20.70 ms | ours    19.28 ms |  1.07x
+dropout 1M fwd+bwd                 torch    75.53 ms | ours    11.81 ms |  6.40x
+dropout 64x512 fwd+bwd             torch     2.87 ms | ours     1.17 ms |  2.46x
+mse_loss 512K                      torch     8.32 ms | ours     6.78 ms |  1.23x
+l1_loss 512K                       torch    12.87 ms | ours     6.65 ms |  1.93x
+smooth_l1_loss 512K                torch     9.02 ms | ours     6.73 ms |  1.34x
+bce_with_logits 512K               torch    27.94 ms | ours    11.29 ms |  2.48x
+avg_pool2 8x32x64x64               torch    15.54 ms | ours     7.86 ms |  1.98x
+max_pool k3 s2 p1 8x32x64x64       torch    21.85 ms | ours    17.08 ms |  1.28x
+upsample nearest x2 4x32x32x32     torch    23.99 ms | ours     4.83 ms |  4.97x
+upsample bilinear x2 4x32x32x32    torch    30.32 ms | ours     6.07 ms |  4.99x
+u8 normalize NCHW 16x3x128x128     torch     7.02 ms | ours     1.13 ms |  6.19x
+u8 NHWC->NCHW normalize            torch    10.50 ms | ours     1.62 ms |  6.50x
+batch_norm1d 4096x256 fwd+bwd      torch   205.52 ms | ours    39.93 ms |  5.15x
+var(-1) 4096x512                   torch    36.20 ms | ours    19.41 ms |  1.87x
+embedding 30000x128, 4096 ids      torch    21.47 ms | ours    22.01 ms |  0.98x
+conv_transpose 2x2 s2 2x32x32x32   torch    32.38 ms | ours     8.83 ms |  3.67x
+AdamW step 1M params               torch    36.29 ms | ours    16.09 ms |  2.26x
+SGD momentum step 1M params        torch    14.75 ms | ours     9.18 ms |  1.61x
+clip_grad_norm_ 2M params          torch    13.91 ms | ours     2.82 ms |  4.93x
+
+SUMMARY (>1.05x kept)
+  sigmoid               0.66x ..  0.66x   torch wins
+  tanh                  0.89x ..  0.89x   torch wins
+  leaky_relu            0.70x ..  0.70x   torch wins
+  elu                   1.18x ..  1.18x   KEEP
+  hardswish             0.75x ..  0.75x   torch wins
+  mish                  2.57x ..  2.57x   KEEP
+  softplus              1.02x ..  1.02x   torch wins
+  softmax               0.98x ..  1.00x   torch wins
+  log_softmax           1.07x ..  1.07x   KEEP
+  dropout               2.46x ..  6.40x   KEEP
+  mse_loss              1.23x ..  1.23x   KEEP
+  l1_loss               1.93x ..  1.93x   KEEP
+  smooth_l1_loss        1.34x ..  1.34x   KEEP
+  bce_with_logits       2.48x ..  2.48x   KEEP
+  avg_pool2             1.98x ..  1.98x   KEEP
+  max_pool              1.28x ..  1.28x   KEEP
+  upsample_nearest2     4.97x ..  4.97x   KEEP
+  upsample_bilinear2    4.99x ..  4.99x   KEEP
+  u8_normalize          6.19x ..  6.50x   KEEP
+  batch_norm1d          5.15x ..  5.15x   KEEP
+  var                   1.87x ..  1.87x   KEEP
+  embedding             0.98x ..  0.98x   torch wins
+  conv_transpose2x2     3.67x ..  3.67x   KEEP
+  AdamW step 1M params  2.26x ..  2.26x   KEEP
+  SGD momentum step 1M params  1.61x ..  1.61x   KEEP
+  clip_grad_norm_       4.93x ..  4.93x   KEEP
+

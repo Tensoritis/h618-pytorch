@@ -337,6 +337,32 @@ Things worth knowing: the kernels run on their own thread pool / OpenMP team nex
 (dilation, groups other than 1 or depthwise, string padding, float64, inference without gradients).
 `unpatch(model)` restores the original modules exactly.
 
+## 19 more ops: `h618_torch.elem`
+
+A roofline survey (`bench/op_roofline.py`) showed many everyday ops running at a small fraction of this board's copy bandwidth. `csrc/h618_elem.c` / `h618_torch/elem.py` adds NEON versions, each with autograd and a torch fallback. Measured against torch on the board (4 threads, `results/kernels-elem.txt`):
+
+| op | speedup | | op | speedup |
+|---|---|---|---|---|
+| dropout (fwd+bwd) | 2.5-6.4x | | uint8 normalize (NCHW / NHWC->NCHW) | 6.2 / 6.5x |
+| BatchNorm1d training | 5.2x | | ConvTranspose2d 2x2 s2 | 3.7x |
+| bilinear / nearest upsample x2 | 5.0x / 5.0x | | clip_grad_norm_ | 4.9x |
+| mish | 2.6x | | BCE-with-logits | 2.5x |
+| AdamW step | 2.3x | | avg_pool2d 2x2 | 2.0x |
+| L1 loss | 1.9x | | var(-1) | 1.9x |
+| SGD momentum step | 1.6x | | smooth-L1 | 1.3x |
+| max_pool2d (k3 s2) | 1.3x | | MSE loss | 1.2x |
+| ELU | 1.2x | | log_softmax | 1.07x |
+
+Measured and **left to torch** (no gain, so `elem.patch` skips them): sigmoid 0.66x, tanh 0.89x, leaky_relu 0.70x, hardswish 0.75x, softplus 1.0x, softmax 1.0x, embedding 1.0x. The functions still exist in `elem`; only `patch` leaves them out (`elem.USE`).
+
+    from h618_torch import elem
+    elem.patch(model)                                   # Mish / ELU / Dropout / BatchNorm1d / pooling / upsample / ConvTranspose2d / losses
+    opt = elem.AdamW(model.parameters(), lr=1e-3)       # same numbers as torch.optim.AdamW (also elem.SGD)
+    elem.clip_grad_norm_(model.parameters(), 1.0)
+    x = elem.normalize_u8(images_uint8, mean, std, nhwc=True)
+
+Dropout draws its mask from its own generator seeded from torch's, so `torch.manual_seed` still reproduces runs, but the values differ from torch's dropout. `tests/test_elem.py` checks 229 forward/gradient comparisons.
+
 ## Loading models: `load_model()`
 
 ```python
