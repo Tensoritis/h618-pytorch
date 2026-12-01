@@ -304,10 +304,33 @@ Whole training steps (SGD, batch/resolution as shown): small CNN 1.78x (b16, 32p
 MobileNet-style net 1.18x (b8, 64px) and 1.37x (b4, 96px). Gradients equal torch's to about 1e-7
 (`tests/test_kernels.py`, 40 checks; `tools/h618_*_test.c`, 88 native checks). Raw output is in
 `results/kernels-*.txt`; reproduce with `python bench/bench_conv.py`, `bench/bench_trainops.py`,
-`bench/bench_conv_models.py`.
+`bench/bench_conv_models.py`. `python tests/fuzz_kernels.py 500 <seed>` compares them with torch on random shapes (1,500 cases clean).
 
 `tune_training()` now also times the kernels (options named `... h618 kernels`); if they win, `tuned.prepare(model)` patches the model for you.
 Patched forwards are bound methods, so `copy.deepcopy(model)` of a patched model is safe.
+
+### Inference for CNNs: `fuse_inference()`
+
+```python
+fast = h618_torch.infer.fuse_inference(model.eval(), example=x)   # a new model; the original is untouched
+with torch.no_grad():
+    y = fast(x)
+```
+
+Folds every `Conv2d -> BatchNorm2d [-> ReLU]` run (inside `nn.Sequential`) into one convolution with the
+BatchNorm statistics in its weights, and runs it as one NEON kernel call with the ReLU inside the kernel. With
+`example` it also times oneDNN on and off for the layers that stay on torch (1x1 convolutions etc.) and keeps the
+faster. Measured against the faster of torch's two paths (ms per forward, 4 threads):
+
+| Model | batch | torch | `fuse_inference` | speedup |
+|---|---|---|---|---|
+| VGG-style, BatchNorm, 64px | 1 | 30.7 | 21.4 | 1.43x |
+| VGG-style, BatchNorm, 64px | 8 | 229.5 | 150.8 | 1.52x |
+| MobileNet-style, 96px | 1 | 30.9 | 13.5 | 2.29x |
+| MobileNet-style, 96px | 8 | 144.7 | 65.4 | 2.21x |
+
+Outputs match the original to about 1e-7. Eval mode only (`ValueError` otherwise). Raw output:
+`results/kernels-inference-cnn.txt`, reproduce with `python bench/bench_infer_cnn.py`.
 
 Things worth knowing: the kernels run on their own thread pool / OpenMP team next to torch's, so keep
 `torch.set_num_threads(4)`; they need contiguous float32 on CPU and fall back to torch for anything else
@@ -865,7 +888,7 @@ The board's passive thermal trips start at 60 °C, so let it cool between runs.
 | Path | Contents |
 |---|---|
 | `csrc/` | kernel library; `gen_kernel_a53.py` generates the assembly kernel |
-| `h618_torch/` | the PyTorch package (`auto.py` is `optimize()`, `optim.py` is `fuse_optimizer()`, `loading.py` is `load_model()`, `data.py` is `fast_loader()`, `parallel.py` is `ParallelModel`, `training.py` is `tune_training()`, `losses.py` is `labelled_cross_entropy()`, `kernels.py` / `conv.py` / `nnops.py` / `trainops.py` are the NEON training kernels, `memory.py` is the memory guard `tune_training()` uses) |
+| `h618_torch/` | the PyTorch package (`auto.py` is `optimize()`, `optim.py` is `fuse_optimizer()`, `loading.py` is `load_model()`, `data.py` is `fast_loader()`, `parallel.py` is `ParallelModel`, `training.py` is `tune_training()`, `losses.py` is `labelled_cross_entropy()`, `kernels.py` / `conv.py` / `nnops.py` / `trainops.py` are the NEON training kernels, `infer.py` is `fuse_inference()`, `memory.py` is the memory guard `tune_training()` uses) |
 | `tools/` | C correctness tests and randomized stress test (`h618_conv_test.c`, `h618_ops_test.c`, `h618_train_test.c` for the training kernels) |
 | `bench/`, `tests/` | benchmarks and Python tests |
 | `probe/` | the chip microprobe, the feasibility probes, and the delay and training measurements |

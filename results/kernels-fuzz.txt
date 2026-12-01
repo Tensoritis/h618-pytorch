@@ -1,0 +1,4 @@
+500/500 cases clean (seed 0); native path used for 95 dense and 36 depthwise convolutions
+500/500 cases clean (seed 1); native path used for 105 dense and 28 depthwise convolutions
+500/500 cases clean (seed 2); native path used for 95 dense and 30 depthwise convolutions
+

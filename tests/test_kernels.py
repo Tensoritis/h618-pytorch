@@ -165,6 +165,36 @@ check("trainops.patch counts", trainops.patch(mod) == 3)
 trainops.unpatch(mod)
 check("trainops.unpatch restores", all("forward" not in m.__dict__ for m in mod.modules()) and str(mod) == str(keep))
 
+print("\nfuse_inference (BatchNorm folded into the convolution, ReLU inside the kernel)")
+from h618_torch import infer  # noqa: E402
+
+
+def cbr(i, o, k=3, s=1, g=1):
+    return [nn.Conv2d(i, o, k, s, k // 2, groups=g, bias=False), nn.BatchNorm2d(o), nn.ReLU()]
+
+
+torch.manual_seed(7)
+cnn = nn.Sequential(*cbr(3, 8), *cbr(8, 8, 3, 2, 8), *cbr(8, 16, 1), nn.Conv2d(16, 16, 3, 1, 1), nn.BatchNorm2d(16), nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(16, 4))
+for m in cnn.modules():
+    if isinstance(m, nn.BatchNorm2d):
+        m.running_mean.normal_(0, .3); m.running_var.uniform_(.5, 1.5); m.weight.data.uniform_(.5, 1.5); m.bias.data.normal_(0, .2)
+cnn.eval()
+ix = torch.randn(3, 3, 17, 15)
+keep = copy.deepcopy(cnn.state_dict())
+fast = infer.fuse_inference(cnn, example=ix, seconds=0.05)
+with torch.no_grad():
+    check("fused model equals the original", rel(fast(ix), cnn(ix)) < 1e-5, f"{rel(fast(ix), cnn(ix)):.1e}")
+    other = torch.randn(2, 3, 9, 9)
+    check("batch of one and a different size", rel(fast(ix[:1]), cnn(ix[:1])) < 1e-5 and rel(fast(other), cnn(other)) < 1e-5)
+check("four Conv(+BN)(+ReLU) runs fused", fast.fused_layers == 4, str(fast.fused_layers))
+check("the original model is untouched", all(torch.equal(keep[k], v) for k, v in cnn.state_dict().items()) and isinstance(cnn[1], nn.BatchNorm2d))
+try:
+    infer.fuse_inference(nn.Sequential(*cbr(3, 4)).train())
+    check("training-mode model is refused", False)
+except ValueError:
+    check("training-mode model is refused", True)
+check("fused model is deep-copyable", rel(copy.deepcopy(fast)(ix), fast(ix)) < 1e-7)
+
 print("\ntune_training tries the kernels")
 from h618_torch import tune_training  # noqa: E402
 net = nn.Sequential(nn.Conv2d(3, 16, 3, 1, 1), nn.BatchNorm2d(16), nn.ReLU(), nn.MaxPool2d(2),

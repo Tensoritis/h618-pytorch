@@ -1,0 +1,5 @@
+vgg-ish (BN)     b1: torch oneDNN    30.9 | off    30.7 | conv kernels    27.0 | BN folded+fused    22.6 (5 runs fused; oneDNN-off    21.4) -> 1.43x  err 6.0e-08
+vgg-ish (BN)     b8: torch oneDNN   229.5 | off   238.9 | conv kernels   167.7 | BN folded+fused   151.8 (5 runs fused; oneDNN-off   150.8) -> 1.52x  err 6.0e-08
+mobilenet-ish    b1: torch oneDNN    30.9 | off    36.4 | conv kernels    25.1 | BN folded+fused    20.4 (9 runs fused; oneDNN-off    13.5) -> 2.29x  err 3.0e-08
+mobilenet-ish    b8: torch oneDNN   172.6 | off   144.7 | conv kernels   147.9 | BN folded+fused   126.8 (9 runs fused; oneDNN-off    65.4) -> 2.21x  err 8.9e-08
+

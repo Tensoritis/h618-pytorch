@@ -1,0 +1,8 @@
+fuse_inference (BatchNorm folded into the convolution, ReLU inside the kernel)
+  ok   fused model equals the original  (6.0e-08)
+  ok   four Conv(+BN)(+ReLU) runs fused  (4)
+  ok   training-mode model is refused
+  ok   fused model is deep-copyable
+53/53 passed
+  File "/home/dietpi/a733-work/h618/fix/bench/bench_infer_cnn.py", line 35
+    print(runs; oneDNN-off {f2:7.1f}) -> {best/min(f,f2):.2f}x  err {e:.1e}", flush=True)
