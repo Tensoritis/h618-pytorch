@@ -1,0 +1,68 @@
+tar: h618/fix/csrc/h618_elem2.c: time stamp 2026-12-01 17:41:22 is 1.047137911 s in the future
+tar: h618/fix/h618_torch/elem2.py: time stamp 2026-12-01 17:41:22 is 1.046329453 s in the future
+tar: h618/fix/tests/test_elem2.py: time stamp 2026-12-01 17:41:22 is 1.045866203 s in the future
+tar: h618/fix/bench/bench_elem2.py: time stamp 2026-12-01 17:41:22 is 1.045481244 s in the future
+[bridge] sent 4 files
+== build
+== tests
+FAIL randn mean
+FAIL randn tail
+FAIL randn kurtosis
+139 checks, 3 failures
+== bench
+exp 1M fwd+bwd                       torch    12.88 ms | ours    15.63 ms |  0.82x
+log 1M fwd+bwd                       torch    13.79 ms | ours    17.39 ms |  0.79x
+sqrt 1M fwd+bwd                      torch    13.20 ms | ours    12.81 ms |  1.03x
+rand 1M                              torch    43.04 ms | ours     1.03 ms | 41.59x
+randn 1M                             torch    95.62 ms | ours     4.67 ms | 20.47x
+bernoulli 1M                         torch    61.45 ms | ours     0.79 ms | 78.23x
+transpose 1024x1024                  torch    19.00 ms | ours     5.69 ms |  3.34x
+transpose 8x(256x512)                torch    12.28 ms | ours     5.06 ms |  2.43x
+pixel_shuffle 2 fwd+bwd              torch     6.10 ms | ours     4.81 ms |  1.27x
+pixel_unshuffle 2                    torch     1.60 ms | ours     0.68 ms |  2.34x
+avg_pool 3x3 s1 p1 fwd+bwd           torch    59.28 ms | ours    11.96 ms |  4.96x
+swiglu 1024x1024 fwd+bwd             torch    35.42 ms | ours    28.66 ms |  1.24x
+rms_norm 1024x1024 fwd+bwd           torch    48.64 ms | ours    16.75 ms |  2.90x
+masked_fill 1M                       torch     5.62 ms | ours     3.31 ms |  1.70x
+masked_fill bcast row                torch     5.41 ms | ours     5.81 ms |  0.93x
+cosine_similarity 1024x1024          torch    83.14 ms | ours    16.33 ms |  5.09x
+sort rows 1024x1024                  torch    42.80 ms | ours    35.55 ms |  1.20x
+sort rows desc 4096x64               torch     6.99 ms | ours     5.26 ms |  1.33x
+gather last 1024x1024 fwd+bwd        torch    23.55 ms | ours    35.00 ms |  0.67x
+gather last k=8                      torch     0.19 ms | ours     0.24 ms |  0.79x
+resize bilinear 64->96 fwd+bwd       torch    65.86 ms | ours    52.45 ms |  1.26x
+resize bilinear 64->40               torch    20.88 ms | ours     3.38 ms |  6.18x
+
+SUMMARY
+  exp               0.82x ..  0.82x  torch wins
+  log               0.79x ..  0.79x  torch wins
+  sqrt              1.03x ..  1.03x  torch wins
+  rand             41.59x .. 41.59x  KEEP
+  randn            20.47x .. 20.47x  KEEP
+  bernoulli        78.23x .. 78.23x  KEEP
+  transpose         2.43x ..  3.34x  KEEP
+  pixel_shuffle     1.27x ..  1.27x  KEEP
+  pixel_unshuffle   2.34x ..  2.34x  KEEP
+  avg_pool3         4.96x ..  4.96x  KEEP
+  swiglu            1.24x ..  1.24x  KEEP
+  rms_norm          2.90x ..  2.90x  KEEP
+  masked_fill       0.93x ..  1.70x  mixed
+  cosine            5.09x ..  5.09x  KEEP
+  sort              1.20x ..  1.33x  KEEP
+  gather            0.67x ..  0.79x  torch wins
+  resize_bilinear   1.26x ..  6.18x  KEEP
+
+
+--- after fixing randn (NEON 2*pi scale bug, caught by the board tests; job 108) ---
+== build
+== tests
+randn stats 0.0016399682499468327 0.9997776746749878 0.04557238519191742
+139 checks, 0 failures
+== bench
+rand 1M                              torch    43.14 ms | ours     1.68 ms | 25.62x
+randn 1M                             torch    96.00 ms | ours     5.12 ms | 18.77x
+bernoulli 1M                         torch    61.36 ms | ours     1.38 ms | 44.42x
+  rand             25.62x .. 25.62x  KEEP
+  randn            18.77x .. 18.77x  KEEP
+  bernoulli        44.42x .. 44.42x  KEEP
+

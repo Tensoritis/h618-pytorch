@@ -363,6 +363,21 @@ Measured and **left to torch** (no gain, so `elem.patch` skips them): sigmoid 0.
 
 Dropout draws its mask from its own generator seeded from torch's, so `torch.manual_seed` still reproduces runs, but the values differ from torch's dropout. `tests/test_elem.py` checks 229 forward/gradient comparisons.
 
+## 13 more ops: `h618_torch.elem2`
+
+A second roofline survey (`bench/op_roofline2.py`, `results/roofline2.txt`) found more ops far below copy bandwidth. `csrc/h618_elem2.c` / `h618_torch/elem2.py` (autograd and torch fallback included; `results/kernels-elem2.txt`):
+
+| op | speedup | | op | speedup |
+|---|---|---|---|---|
+| bernoulli mask, 1M | 44x | | cosine_similarity | 5.1x |
+| rand, 1M | 26x | | avg_pool2d 3x3 s1 p1 | 5.0x |
+| randn, 1M | 19x | | transpose(-1,-2).contiguous() | 2.4-3.3x |
+| bilinear resize to any size | 1.3-6.2x | | rms_norm | 2.9x |
+| pixel_unshuffle / pixel_shuffle | 2.3x / 1.3x | | masked_fill (same-shape mask) | 1.7x |
+| sort along last dim | 1.2-1.3x | | swiglu (silu(a)*b) | 1.2x |
+
+The random generators use their own generator seeded from torch's, so `torch.manual_seed` reproduces runs but the numbers are not torch's. Measured and **not faster than torch**: exp 0.82x, log 0.79x, sqrt 1.03x, gather 0.67-0.79x, masked_fill with a broadcast mask 0.94x. Those are in `elem2` and tested but you should leave them to torch. `tests/test_elem2.py` runs 139 checks.
+
 ## Loading models: `load_model()`
 
 ```python
