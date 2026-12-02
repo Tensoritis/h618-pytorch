@@ -277,3 +277,54 @@ def resize_bilinear(x, size):
     if _ok(x) and x.dim() == 4:
         return _Resize.apply(x, oh, ow)
     return F.interpolate(x, size=(oh, ow), mode="bilinear", align_corners=False)
+
+
+# ---------------------------------------------------------------------------------------------- module patching
+import types as _types
+import torch.nn as _nn
+
+# set from results/kernels-elem2.txt: only ops measured faster than torch
+USE = {"pixel_shuffle": True, "pixel_unshuffle": True, "avg_pool3": True, "rms_norm": True, "cosine": True}
+
+
+def _f_ps(self, x): return pixel_shuffle(x, self.upscale_factor)
+def _f_pu(self, x): return pixel_unshuffle(x, self.downscale_factor)
+def _f_avg3(self, x): return avg_pool3_same(x)
+def _f_cos(self, a, b): return cosine_similarity(a, b, -1, self.eps)
+def _f_rms(self, x):
+    eps = self.eps if self.eps is not None else torch.finfo(x.dtype).eps
+    w = self.weight if self.weight is not None else torch.ones(x.shape[-1])
+    return rms_norm(x, w, eps)
+
+
+def _plan(m):
+    t = type(m)
+    if t is _nn.PixelShuffle: return "pixel_shuffle", _f_ps
+    if t is _nn.PixelUnshuffle: return "pixel_unshuffle", _f_pu
+    if t is _nn.AvgPool2d and m.kernel_size in (3, (3, 3)) and m.stride in (1, (1, 1)) and m.padding in (1, (1, 1)) and not m.ceil_mode and m.count_include_pad and m.divisor_override is None:
+        return "avg_pool3", _f_avg3
+    if t is _nn.CosineSimilarity and m.dim in (-1,): return "cosine", _f_cos
+    if hasattr(_nn, "RMSNorm") and t is _nn.RMSNorm and len(m.normalized_shape) == 1:
+        return "rms_norm", _f_rms
+    return None
+
+
+def patch(model):
+    """Swap in the kernels for supported modules (PixelShuffle/Unshuffle, AvgPool2d(3,1,1), CosineSimilarity, RMSNorm)."""
+    if not available():
+        return 0
+    n = 0
+    for m in model.modules():
+        if hasattr(m, "_h618_elem2_orig"):
+            continue
+        plan = _plan(m)
+        if plan is None or not USE.get(plan[0], False):
+            continue
+        m._h618_elem2_orig = m.forward; m.forward = _types.MethodType(plan[1], m); n += 1
+    return n
+
+
+def unpatch(model):
+    for m in model.modules():
+        if hasattr(m, "_h618_elem2_orig"):
+            m.__dict__.pop("forward", None); del m._h618_elem2_orig

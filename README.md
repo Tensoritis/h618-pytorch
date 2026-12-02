@@ -382,6 +382,25 @@ The random generators use their own generator seeded from torch's, so `torch.man
 
 oneDNN's 1-D convolution is slow on this chip for sequences up to 2048 long. `seq.conv1d(...)` / `seq.patch(model)` run those on PyTorch's native path: 1.1-2.6x forward and 1.0-1.3x forward+backward (`results/kernels-seq.txt`). Depthwise (grouped) and longer sequences stay on torch's default, where it was equal or faster. An unfold + matmul version lost for K>=5 and was dropped. The same survey found nothing to gain in scaled_dot_product_attention (torch's fused version is 1.5-7x faster than a hand-written matmul/softmax/matmul), `group_norm`, `layer_norm` or linear layers (`results/probe-conv1d-attention.txt`).
 
+## `everything.patch(model)`: autotuned layers and the third batch of ops
+
+    h618_torch.everything.patch(model)       # all module-level kernels + autotuned Conv/ConvTranspose/Linear
+    opt = h618_torch.elem.AdamW(model.parameters(), lr=1e-3)
+
+**Autotuned layers (`h618_torch.autolayer`).** Neither oneDNN nor torch's native kernels win everywhere on this chip. With oneDNN off, probe 3 (`results/probe3.txt`, fwd+bwd) measured: grouped 3x3 3.4x faster, 1x1 conv 2.5x, K>1152 conv 2.1x, 5x5 1.6x, strided 3x3 1.4x, ConvTranspose2d 2x2 4.5x, Linear 1.2-1.5x. Depthwise convs and small-channel 7x7 are faster with oneDNN. `autolayer` times each layer's real shape once (oneDNN, native, and our NEON conv kernels where eligible), then uses the winner for forward and backward. The first step is slower by 0.5-7 s; `autolayer.save()/load()` keeps the choices.
+
+**Whole training steps** (AdamW, 4 threads, `bench/bench_everything.py`, `results/kernels-elem3-autolayer-everything.txt`):
+
+| model | torch | torch, oneDNN off | `everything` | vs default / vs best torch setting |
+|---|---|---|---|---|
+| CNN with 5x5 and grouped convs | 752 ms | 547 | 410 | 1.84x / 1.34x |
+| MobileNet-ish | 319 | 214 | 124 | 2.57x / 1.72x |
+| U-Net-ish (ConvTranspose) | 179 | 107 | 76 | 2.36x / 1.42x |
+| tiny transformer | 129 | 112 | 100 | 1.30x / 1.12x |
+| MLP (BatchNorm1d, dropout) | 89 | 78 | 65 | 1.38x / 1.21x |
+
+**`h618_torch.elem3`** (`csrc/h618_elem3.c`): bicubic resize 2.0-4.8x, instance_norm 1.3-2.3x (via group_norm), adaptive_avg_pool2d 1.1-1.5x, tanh 1.2x. Sigmoid (0.97x) and constant padding (0.92x) were not faster and are left to torch. `elem2.patch` now also covers PixelShuffle/Unshuffle, AvgPool2d(3,1,1), CosineSimilarity and RMSNorm. `tests/test_everything.py` checks whole models (outputs, gradients, deepcopy, unpatch, and that training reduces the loss).
+
 ## Loading models: `load_model()`
 
 ```python

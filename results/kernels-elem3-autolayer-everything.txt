@@ -1,0 +1,42 @@
+== build
+== test_elem
+229 checks, 0 failures
+== test_elem2
+randn stats 0.0016399682499468327 0.9997776746749878 0.04557238519191742
+139 checks, 0 failures
+== test_elem3
+54 checks, 0 failures
+== test_seq
+33 checks, 0 failures
+== test_autolayer
+69 checks, 0 failures
+== test_everything
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  opt.zero_grad(); loss = elem.bce_with_logits(torch.logit(m(xs).clamp(1e-4, 1 - 1e-4)), ys); loss.backward(); elem.clip_grad_norm_(m.parameters(), 5.0); opt.step(); first = first if first is not None else float(loss)
+19 checks, 0 failures
+== bench elem3
+sigmoid 1M fwd+bwd                       torch    20.47 ms | ours    21.21 ms |  0.97x
+tanh 1M fwd+bwd                          torch    25.63 ms | ours    20.76 ms |  1.23x
+bicubic 2x 8x32x64x64 fwd                torch    58.86 ms | ours    13.74 ms |  4.28x
+bicubic 2x fwd+bwd                       torch   289.23 ms | ours    59.78 ms |  4.84x
+bicubic 64->40 fwd                       torch     7.20 ms | ours     3.53 ms |  2.04x
+pad 2 const fwd+bwd                      torch    10.95 ms | ours    11.95 ms |  0.92x
+adaptive_avg 7x7 fwd+bwd                 torch    10.97 ms | ours     9.69 ms |  1.13x
+adaptive_avg 3x5 fwd                     torch     2.15 ms | ours     1.44 ms |  1.49x
+instance_norm fwd                        torch     7.78 ms | ours     3.36 ms |  2.31x
+instance_norm fwd+bwd                    torch    21.72 ms | ours    16.16 ms |  1.34x
+
+SUMMARY
+  sigmoid             0.97x ..  0.97x  torch wins
+  tanh                1.23x ..  1.23x  KEEP
+  bicubic             2.04x ..  4.84x  KEEP
+  pad2d               0.92x ..  0.92x  torch wins
+  adaptive_avg_pool   1.13x ..  1.49x  KEEP
+  instance_norm       1.34x ..  2.31x  KEEP
+== bench everything
+cnn (5x5, grouped)     torch    751.6 | oneDNN off    547.4 | everything    409.5 (tuning  6.7s) -> 1.84x vs default, 1.34x vs best torch setting
+mobilenet-ish          torch    319.4 | oneDNN off    213.9 | everything    124.1 (tuning  2.3s) -> 2.57x vs default, 1.72x vs best torch setting
+unet-ish (convT)       torch    178.9 | oneDNN off    107.3 | everything     75.8 (tuning  1.4s) -> 2.36x vs default, 1.42x vs best torch setting
+tiny transformer       torch    129.2 | oneDNN off    111.8 | everything     99.6 (tuning  0.7s) -> 1.30x vs default, 1.12x vs best torch setting
+mlp (BN1d, dropout)    torch     88.9 | oneDNN off     78.2 | everything     64.6 (tuning  0.5s) -> 1.38x vs default, 1.21x vs best torch setting
+

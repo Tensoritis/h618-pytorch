@@ -1,0 +1,46 @@
+tar: h618/fix/bench/probe3.py: time stamp 2026-12-02 01:57:22 is 1.887055362 s in the future
+[bridge] sent 1 files
+== convolutions (fwd+bwd, oneDNN on vs off)
+dense 5x5 c32->32 64x64 b4 fwd+bwd             onednn   514.37 | native   327.79
+dense 7x7 c3->32 s2 112x112 b2 fwd+bwd         onednn    40.36 | native    57.40
+dw 5x5 c64 56x56 b4 fwd+bwd                    onednn   194.74 | native   303.81
+dw 7x7 c64 56x56 b4 fwd+bwd                    onednn   368.16 | native   587.67
+dw 3x3 s2 c64 56x56 b4 fwd+bwd                 onednn    35.15 | native    63.86
+dense 3x3 s2 c32->64 64x64 b4 fwd+bwd          onednn    86.86 | native    60.59
+dense 3x3 dilated 2 c32 32x32 b4 fwd+bwd       onednn    52.79 | native    54.78
+grouped 3x3 g4 c64 32x32 b4 fwd+bwd            onednn   196.76 | native    58.24
+1x1 c64->128 32x32 b8 fwd+bwd                  onednn   110.77 | native    44.11
+dense 3x3 c256->256 K>1152 14x14 b4 fwd+bwd    onednn   338.37 | native   161.55
+1x1 as batched matmul (fwd+bwd)                mm    66.75 | conv   108.23
+== transposed convolutions
+convT k4 s2 p1 fwd+bwd                         onednn    57.73 | native    44.70
+convT k3 s2 p1 fwd+bwd                         onednn    29.00 | native    23.66
+convT k2 s2 p0 fwd+bwd                         onednn    61.80 | native    13.75
+== norms (fwd+bwd)
+layer_norm 1024x1024                           torch    16.04
+group_norm 8x32x64x64                          torch    14.79
+instance_norm 8x32x64x64                       torch    22.25
+== misc ops
+topk k=5 / k=50                                k5     3.31 | k50     7.04
+argmax / argmin last                           argmax     2.28 | argmin     2.21
+cumsum / cumprod last                          cumsum     3.84 | cumprod     3.38
+flip / roll / repeat(2,2)                      flip     2.13 | roll     2.94 | repeat     6.56
+index_put_ accumulate / scatter_add dim0       index_add     8.89 | scatter_add     8.87
+pad const / pad reflect (img)                  const     4.95 | reflect     2.45
+adaptive_avg 7x7 / 3x5 fwd+bwd                 7x7    10.62 | 3x5     9.75
+nll_loss 4096x1000                             nll   439.91
+interp nearest 1.5x / bicubic 2x               nearest1.5     4.22 | bicubic    59.59
+sum dim0 / mean dim1 (4096x256)                sum0     3.30 | mean1     1.89
+== matmul
+matmul 512x1024x1024                           ms    48.81 | GFLOP/s    22.00
+matmul 64x512x512                              ms     2.22 | GFLOP/s    15.12
+matmul 4096x256x256                            ms    26.36 | GFLOP/s    20.36
+matmul 1x4096x4096                             ms    14.69 | GFLOP/s     2.28
+bmm 8x128x64x128 / loop of mm                  bmm     1.26 | loop     1.51
+linear fwd+bwd 512x1024x1024                   torch   238.55
+== sigmoid family by thread count (fwd only, 1M)
+Traceback (most recent call last):
+  File "/home/dietpi/a733-work/h618/fix/bench/probe3.py", line 72, in <module>
+    from h618_torch import elem
+ModuleNotFoundError: No module named 'h618_torch'
+

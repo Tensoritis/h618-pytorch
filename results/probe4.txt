@@ -1,0 +1,20 @@
+tar: h618/fix/bench/probe4.py: time stamp 2026-12-02 02:01:06 is 1.328962047 s in the future
+[bridge] sent 1 files
+instance_norm vs group_norm(C groups) fwd      instance     7.86 | group(C)     3.32
+instance_norm vs group_norm(C) fwd+bwd         instance    22.03 | group(C)    15.88
+== linear fwd+bwd variants (512x1024x1024)
+linear                                         onednn   236.97 | native   157.98 | manual 3 matmuls   236.20
+linear 64x512x512 fwd+bwd                      onednn    12.38 | native    10.24
+linear 4096x256x256 fwd+bwd                    onednn   123.68 | native    90.01
+linear 32x4096x1024 fwd+bwd                    onednn   124.91 | native    99.87
+== sigmoid family by thread count (fwd only, 1M)
+sigmoid fwd 1M                                 torch     6.36 | ours1    22.56 | ours2    11.31 | ours4     6.02
+tanh fwd 1M                                    torch    10.88 | ours1    24.28 | ours2    12.34 | ours4     6.29
+leaky fwd 1M                                   torch     2.40 | ours1     4.58 | ours2     3.09 | ours4     2.44
+hardswish fwd 1M                               torch     2.48 | ours1     5.90 | ours2     3.31 | ours4     2.80
+sigmoid fwd+bwd 1M (incl. sum)                 torch    15.36 | ours    25.48
+leaky fwd+bwd 1M (incl. sum)                   torch    11.74 | ours    14.74
+== bicubic / pad / adaptive / topk sorts
+bicubic 2x fwd                                 torch    58.08
+topk k=5 vs sort[:, :5] (1024x1024)            topk     2.12 | sort    19.96
+
