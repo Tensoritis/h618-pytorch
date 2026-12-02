@@ -194,3 +194,54 @@ int h618_adaptive_avg_bwd(const float *dy, float *dx, int planes, int H, int W, 
     }
     return 0;
 }
+
+/* ---------------------------------------------------------------- data loading: random crop (with zero padding) + horizontal flip + uint8 -> normalized float, one pass
+ * in:  uint8 [N, C, H, W]  (nhwc == 0)  or  [N, H, W, C]  (nhwc != 0);  out: float [N, C, OH, OW]
+ * image n is read at offset (dy[n], dx[n]) of the zero-padded (pad on every side) image, mirrored when flip[n].
+ * pixel -> pixel * scale[c] + bias[c]; padded pixels are 0 before that, like torchvision's RandomCrop(padding) then Normalize. */
+int h618_augment_u8(const uint8_t *in, float *out, int N, int C, int H, int W, int OH, int OW, int pad, const int32_t *dy, const int32_t *dx, const uint8_t *flip,
+                    const float *scale, const float *bias, int nhwc, int nth)
+{
+    if (N < 1 || C < 1 || H < 1 || W < 1 || OH < 1 || OW < 1 || pad < 0) return -1;
+    for (int n = 0; n < N; n++) if (dy[n] < 0 || dy[n] + OH > H + 2 * pad || dx[n] < 0 || dx[n] + OW > W + 2 * pad) return -3;
+    #pragma omp parallel for num_threads(nth) schedule(static) collapse(2)
+    for (int n = 0; n < N; n++)
+        for (int c = 0; c < C; c++) {
+            const float s = scale[c], b = bias[c];
+            for (int y = 0; y < OH; y++) {
+                float *o = out + (((size_t)n * C + c) * OH + y) * OW; const int sy = y + dy[n] - pad;
+                if (sy < 0 || sy >= H) { for (int x = 0; x < OW; x++) o[x] = b; continue; }
+                const int fl = flip[n];
+                if (!nhwc) {
+                    const uint8_t *row = in + (((size_t)n * C + c) * H + sy) * W; int x = 0;
+                    /* output pixel x reads source column sx = (fl ? OW-1-x : x) + dx - pad */
+                    const int base = dx[n] - pad;
+#if defined(__aarch64__)
+                    if (!fl) {
+                        const float32x4_t sv = vdupq_n_f32(s), bv = vdupq_n_f32(b);
+                        for (; x + 16 <= OW && x + base >= 0 && x + base + 16 <= W; x += 16) {
+                            uint8x16_t u = vld1q_u8(row + x + base); uint16x8_t lo = vmovl_u8(vget_low_u8(u)), hi = vmovl_u8(vget_high_u8(u));
+                            vst1q_f32(o + x, vfmaq_f32(bv, vcvtq_f32_u32(vmovl_u16(vget_low_u16(lo))), sv)); vst1q_f32(o + x + 4, vfmaq_f32(bv, vcvtq_f32_u32(vmovl_u16(vget_high_u16(lo))), sv));
+                            vst1q_f32(o + x + 8, vfmaq_f32(bv, vcvtq_f32_u32(vmovl_u16(vget_low_u16(hi))), sv)); vst1q_f32(o + x + 12, vfmaq_f32(bv, vcvtq_f32_u32(vmovl_u16(vget_high_u16(hi))), sv));
+                        }
+                    } else {
+                        const float32x4_t sv = vdupq_n_f32(s), bv = vdupq_n_f32(b);
+                        for (; x + 16 <= OW; x += 16) {            /* output x..x+15 reads source (OW-1-x-15+base) .. (OW-1-x+base), reversed */
+                            const int lo_src = OW - 1 - x - 15 + base;
+                            if (lo_src < 0 || lo_src + 16 > W) break;
+                            uint8x16_t u = vld1q_u8(row + lo_src); u = vextq_u8(vrev64q_u8(u), vrev64q_u8(u), 8);
+                            uint16x8_t lo = vmovl_u8(vget_low_u8(u)), hi = vmovl_u8(vget_high_u8(u));
+                            vst1q_f32(o + x, vfmaq_f32(bv, vcvtq_f32_u32(vmovl_u16(vget_low_u16(lo))), sv)); vst1q_f32(o + x + 4, vfmaq_f32(bv, vcvtq_f32_u32(vmovl_u16(vget_high_u16(lo))), sv));
+                            vst1q_f32(o + x + 8, vfmaq_f32(bv, vcvtq_f32_u32(vmovl_u16(vget_low_u16(hi))), sv)); vst1q_f32(o + x + 12, vfmaq_f32(bv, vcvtq_f32_u32(vmovl_u16(vget_high_u16(hi))), sv));
+                        }
+                    }
+#endif
+                    for (; x < OW; x++) { const int sx = (fl ? OW - 1 - x : x) + base; o[x] = (sx < 0 || sx >= W) ? b : (float)row[sx] * s + b; }
+                } else {
+                    const uint8_t *img = in + (size_t)n * H * W * C + c;
+                    for (int x = 0; x < OW; x++) { const int sx = (fl ? OW - 1 - x : x) + dx[n] - pad; o[x] = (sx < 0 || sx >= W) ? b : (float)img[((size_t)sy * W + sx) * C] * s + b; }
+                }
+            }
+        }
+    return 0;
+}

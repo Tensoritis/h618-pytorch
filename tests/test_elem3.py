@@ -29,4 +29,19 @@ pair("instance_norm grad", lambda t: elem3.instance_norm(t), lambda t: F.instanc
 m = nn.Sequential(nn.Conv2d(3, 4, 3, padding=1), nn.Tanh(), nn.InstanceNorm2d(4, affine=True), nn.ZeroPad2d(1), nn.AdaptiveAvgPool2d((3, 3)), nn.Flatten(), nn.Linear(36, 2), nn.Sigmoid())
 ref = copy.deepcopy(m); ok("patch count", elem3.patch(m) == 3)   # Tanh, InstanceNorm, AdaptiveAvgPool; ZeroPad2d and Sigmoid are off in USE; m2 = copy.deepcopy(m); ok("deepcopy", m2[1].forward.__self__ is m2[1])
 x = torch.randn(2, 3, 6, 6); close("patched model", m(x), ref(x), rtol=1e-3, atol=1e-4); elem3.unpatch(m); ok("unpatch", "forward" not in m[1].__dict__)
+
+# ---- data loading: fused crop + flip + normalize
+for (N, C, H, W, crop, pad, nhwc) in [(5, 3, 32, 32, 32, 4, False), (4, 3, 20, 37, (16, 24), 2, False), (3, 1, 9, 9, None, 0, False), (6, 3, 40, 40, 32, 0, True), (2, 3, 33, 17, (33, 17), 3, True), (4, 3, 64, 64, 56, 0, False)]:
+    img = torch.randint(0, 256, (N, H, W, C) if nhwc else (N, C, H, W), dtype=torch.uint8); mean, std = [0.5, 0.4, 0.3][:C], [0.2, 0.25, 0.3][:C]
+    for seed in range(3):
+        torch.manual_seed(seed); a = elem3.augment_u8(img, crop, pad, 0.5, mean, std, nhwc)
+        torch.manual_seed(seed); oh, ow = (H, W) if crop is None else ((crop, crop) if isinstance(crop, int) else crop)
+        dy = torch.randint(0, H + 2 * pad - oh + 1, (N,), dtype=torch.int32); dx = torch.randint(0, W + 2 * pad - ow + 1, (N,), dtype=torch.int32); fl = (torch.rand(N) < 0.5).to(torch.uint8)
+        sc = (1 / (255 * torch.tensor(std))); bi = -torch.tensor(mean) / torch.tensor(std)
+        close("augment %s seed%d" % ((N, C, H, W, crop, pad, nhwc), seed), a, elem3._augment_ref(img, oh, ow, pad, dy, dx, fl, sc, bi, nhwc), rtol=1e-5, atol=1e-5)
+imgs = torch.randint(0, 256, (50, 3, 16, 16), dtype=torch.uint8); labs = torch.arange(50)
+L = elem3.U8Loader(imgs, labs, 16, shuffle=True, crop=16, pad=2, flip_p=0.5, mean=(0.5,), std=(0.5,)); seen = torch.cat([y for _, y in L]); ok("loader covers every sample once", sorted(seen.tolist()) == list(range(50)) and len(L) == 4)
+ok("loader prefetch same coverage", sorted(torch.cat([y for _, y in elem3.U8Loader(imgs, labs, 16, prefetch=True, crop=16, pad=2)]).tolist()) == list(range(50)))
+ok("loader drop_last", len(list(elem3.U8Loader(imgs, labs, 16, drop_last=True))) == 3)
+xb, yb = next(iter(elem3.U8Loader(imgs, labs, 8, shuffle=False, mean=(0.0,), std=(1.0,)))); close("loader no-aug values", xb, imgs[:8].float() / 255, rtol=1e-6, atol=1e-6)
 print("%d checks, %d failures" % (checks, fails)); sys.exit(1 if fails else 0)

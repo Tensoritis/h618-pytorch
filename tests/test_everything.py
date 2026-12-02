@@ -36,6 +36,12 @@ for name, mk, mkx in cases:
     ok("%s grads" % name, worst < 5e-3, worst)
     dc = copy.deepcopy(pat); ok(name + " deepcopy works", torch.allclose(dc(x), pat(x), atol=1e-5))
     everything.unpatch(pat); ok(name + " unpatch", all("forward" not in m.__dict__ for m in pat.modules()))
+# tuning on the first call leaves no trace: BN statistics, gradients, RNG state
+bn = nn.Sequential(nn.Linear(6, 6), nn.BatchNorm1d(6), nn.Tanh()); bn.train(); ref = copy.deepcopy(bn); everything.patch(bn); x6 = torch.randn(16, 6)
+torch.manual_seed(5); y1 = bn(x6); torch.manual_seed(5); y2 = ref(x6)
+ok("first call leaves running stats like a normal call", torch.allclose(bn[1].running_mean, ref[1].running_mean, atol=1e-6) and int(bn[1].num_batches_tracked) == 1, (bn[1].running_mean, ref[1].running_mean))
+ok("first call output equals normal output", torch.allclose(y1, y2, atol=1e-5)); ok("first call leaves no stray grads", all(p.grad is None for p in bn.parameters()))
+everything.unpatch(bn); ok("global switch restored", torch.backends.mkldnn.enabled)
 # training reduces the loss with patched model + our optimizer + clipping
 m = mlp(); everything.patch(m); opt = elem.AdamW(m.parameters(), lr=1e-2); xs = torch.randn(64, 10); ys = (xs[:, :3] > 0).float(); first = None
 for i in range(60):

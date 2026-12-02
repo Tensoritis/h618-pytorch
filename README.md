@@ -1,18 +1,23 @@
 # h618-pytorch
 
-Faster PyTorch on the **Allwinner H618** (4 x Cortex-A53, for example the Orange Pi Zero3).
+## PyTorch, 1.5-3x faster for training and 1.2-2x for inference on a $25 board
 
-A small C kernel library (`csrc/h618_neon.c`) does the math: a **12x8 micro-kernel in AArch64
-assembly, chosen by timing candidates on this chip**, a thread pool, and a cache for packed
-weights. The `h618_torch` package connects it to PyTorch through `ctypes`, and hands work back
-to torch where torch measured faster. It is ported from my
-[a733-pytorch](https://github.com/kenedii/a733-pytorch) project.
+**Tested on an Orange Pi Zero3 with 1 GB of RAM (Allwinner H618, 4 x Cortex-A53, no dot-product or fp16 instructions).** Every number in this repo was measured on that board, against stock PyTorch on the same board.
+
+- **Up to 2.6x faster whole training steps** (small CNN 752 -> 410 ms, MobileNet-style 319 -> 124 ms, U-Net-style 179 -> 76 ms), with one line: `everything.patch(model)`.
+- **Up to 26x faster data loading and augmentation** (random crop + flip + normalize: 2,200 -> 58,000 images/s) with `U8Loader`.
+- **Up to 44x faster random numbers** (`rand`, `randn`, `bernoulli`, dropout masks), **5-6x** on uint8 normalization, upsampling, BatchNorm1d, and **3-4x** on grouped, 1x1 and transposed convolutions.
+- **115 different model architectures** tested for correctness and speed (CNNs, ResNets, MobileNets, U-Nets, VAEs, GANs, RNN/GRU/LSTM, transformers, MLPs, recommenders, siamese nets...). 0 wrong outputs. Training: **1.8x faster than default PyTorch on average (up to 4.7x) and never slower than PyTorch's best setting** (1.3x faster on average than that). Inference: 1.6x on average (up to 5x), but only about on par with PyTorch's best setting, because a lot of that gain is simply turning oneDNN off. See [the architecture suite](#115-architecture-suite-and-the-guard).
+
+**How it works, in four sentences.** PyTorch's CPU kernels are tuned for big x86 and Apple chips, and on a Cortex-A53 many of them are slow or memory-bound. So this library replaces those operations with hand-written AArch64 NEON code that makes fewer passes over memory (fused ops, one pass instead of three) and uses its own thread pool and random-number generator. For layers where PyTorch's oneDNN is better, it times oneDNN, the plain-PyTorch path and the NEON kernels on your actual layer shapes and picks the fastest for each layer. Anything that is not measurably faster is left to PyTorch.
+
+It is a small C kernel library (`csrc/`, a **12x8 micro-kernel in AArch64 assembly chosen by timing candidates on this chip**, a thread pool, a cache for packed weights) connected to PyTorch through `ctypes` in the `h618_torch` package. Everything has a plain-C fallback, so the tests also run on x86.
 
 Quick links: [`optimize()`](#start-here-optimize) (inference),
 [training](#training-any-model-tune_training), [optimizer](#training-fuse_optimizer),
 [loading](#loading-models-load_model),
 [common workflows](#common-workflows) (data loading, many inputs, autocast pitfalls),
-[tips by model type](#by-model-type).
+[tips by model type](#by-model-type), [data loading](#data-loading-augment_u8-and-u8loader), [115-architecture suite](#115-architecture-suite-and-the-guard).
 
 ## Start here: `optimize()`
 
@@ -400,6 +405,40 @@ oneDNN's 1-D convolution is slow on this chip for sequences up to 2048 long. `se
 | MLP (BatchNorm1d, dropout) | 89 | 78 | 65 | 1.38x / 1.21x |
 
 **`h618_torch.elem3`** (`csrc/h618_elem3.c`): bicubic resize 2.0-4.8x, instance_norm 1.3-2.3x (via group_norm), adaptive_avg_pool2d 1.1-1.5x, tanh 1.2x. Sigmoid (0.97x) and constant padding (0.92x) were not faster and are left to torch. `elem2.patch` now also covers PixelShuffle/Unshuffle, AvgPool2d(3,1,1), CosineSimilarity and RMSNorm. `tests/test_everything.py` checks whole models (outputs, gradients, deepcopy, unpatch, and that training reduces the loss).
+
+## Data loading: `augment_u8` and `U8Loader`
+
+A normal `DataLoader` with per-sample transforms (pad, random crop, flip, `ToTensor`, `Normalize`) spends nearly all its time in Python and in several passes over float32 copies. `h618_torch.elem3.U8Loader` keeps the dataset as one uint8 array and, for each batch, does shuffle-gather + random crop + flip + scale/normalize in **one NEON pass** straight to float32 (NCHW or NHWC), with counter-based random offsets so results are reproducible with a seed.
+
+    from h618_torch.elem3 import U8Loader
+    loader = U8Loader(images_u8, labels, batch_size=128, crop=32, pad=4, flip_p=0.5,
+                      mean=(0.49, 0.48, 0.45), std=(0.25, 0.24, 0.26))
+    for x, y in loader: ...
+
+Measured on the Orange Pi Zero3 (`results/dataload.txt`, `bench/bench_dataload.py`):
+
+| 10,000 images 32x32, crop 32, pad 4, batch 128 | images/s | speedup |
+|---|---|---|
+| DataLoader per-sample, 0 workers | 2,246 | 1.0x |
+| DataLoader per-sample, 2 workers | 3,417 | 1.5x |
+| batched torch ops | 3,722 | 1.7x |
+| **U8Loader** | **58,084** | **25.9x** |
+| U8Loader + prefetch thread | 40,364 | 18.0x |
+
+64x64 images cropped to 56: 1,843 -> 24,952 images/s (13.5x). Honest caveats: inside a real training loop the model dominates, so a small-CNN epoch went from 23.9 s to 21.1 s (1.13x), and the prefetch thread is *slower* than plain `U8Loader` here because all four cores are already busy with the model. The win is largest for light models, evaluation and preprocessing. `tests/test_elem3.py` checks the output against a pure-PyTorch reference (75 checks).
+
+## 115-architecture suite and the guard
+
+`bench/arch_suite.py` builds 115 small architectures (VGG/ResNet/bottleneck/MobileNetV2/ConvNeXt/SqueezeNet blocks, autoencoders, VAEs, DCGAN generators and discriminators, MLPs with BatchNorm/LayerNorm/dropout, 1-D CNNs and TCNs, LSTM/GRU/RNN, GPT-style decoders with RMSNorm and SwiGLU, `nn.TransformerEncoder`, ViTs, recommenders, siamese nets, DeepLab-style dilated convs, pooling variants) and for each one checks that outputs and gradients match PyTorch, then times default PyTorch, PyTorch with its best oneDNN setting, and `everything.patch`. Full table: `results/arch-suite.txt`.
+
+What the first run taught us, and what changed: patching was frequently *slower* for inference than PyTorch with oneDNN off (LSTM/GRU/RNN, the fused `nn.TransformerEncoder` path, tiny MLPs and recommenders) because no module patch can reach those and per-layer wrapper overhead outweighs the saved time on 1 ms models. `everything.patch` now has a whole-model guard: on the first call it times the patched model and the plain model, each with its better global oneDNN setting, and keeps the winner (buffers, gradients and RNG state are restored, so the tuning pass leaves no trace; the first call is slower by 0.1-3 s). Result on the board, all 115 cases, 0 mismatches:
+
+| | vs default PyTorch (geomean / max) | vs PyTorch's best setting |
+|---|---|---|
+| training step | 1.8x / 4.7x | 1.3x, slowest case 1.03x (never slower) |
+| inference | 1.6x / 5.0x | about 1.0-1.1x; a few small models still 0.8-0.85x (timing noise at 1-10 ms or guard error) |
+
+So for inference the honest summary is: most of the gain over default PyTorch comes from picking the right oneDNN setting per model, and the NEON kernels add a margin mainly on convolution-heavy and elementwise-heavy nets (MobileNet-style 1.5-1.9x, activation-heavy VGG 1.7-2x, DCGAN generators up to 3x). Training is where the library helps most.
 
 ## Loading models: `load_model()`
 

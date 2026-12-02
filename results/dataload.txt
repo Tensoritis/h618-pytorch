@@ -1,0 +1,21 @@
+== build
+== test_elem3
+75 checks, 0 failures
+== bench dataload
+== 10000 images 32x32 -> crop 32, pad 4, batch 128
+  DataLoader per-sample (workers 0)         2246 img/s     1.0x
+  DataLoader per-sample (workers 2)         3417 img/s     1.5x
+  batched torch ops                         3722 img/s     1.7x
+  U8Loader (fused NEON)                    58084 img/s    25.9x
+  U8Loader + prefetch thread               40364 img/s    18.0x
+== 4000 images 64x64 -> crop 56, pad 0, batch 64
+  DataLoader per-sample (workers 0)         1843 img/s     1.0x
+  DataLoader per-sample (workers 2)         2238 img/s     1.2x
+  batched torch ops                         2697 img/s     1.5x
+  U8Loader (fused NEON)                    24952 img/s    13.5x
+  U8Loader + prefetch thread               15794 img/s     8.6x
+== with a training step (small CNN, batch 128, 32x32)
+  epoch, DataLoader per-sample    23.90 s
+  epoch, U8Loader                 21.06 s
+  epoch, U8Loader + prefetch      21.62 s
+

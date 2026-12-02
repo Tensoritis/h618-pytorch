@@ -1,0 +1,132 @@
+# 115-architecture suite on Orange Pi Zero3 1GB (everything.patch with whole-model guard). Columns: torch default / best torch setting (oneDNN on or off) / patched ms, then speedups vs default and vs best torch
+23 checks, 0 failures
+  0 vgg w16 d2 ReLU                          train    27.9/   18.7/   16.3 1.71x 1.14x | infer    7.4/   4.9/   4.9 1.50x 1.00x | err 5e-07/0e+00 tune  0.4s patched 8 oneDNN off
+  1 vgg w32 d2 ReLU                          train    48.9/   28.8/   26.4 1.85x 1.09x | infer   11.7/   8.5/   8.8 1.34x 0.97x | err 2e-07/6e-07 tune  0.5s patched 8 oneDNN off
+  2 vgg w16 d3 LeakyReLU                     train    35.6/   24.2/   21.2 1.68x 1.14x | infer    9.9/   6.6/   6.6 1.50x 1.00x | err 3e-07/0e+00 tune  0.5s patched 14 oneDNN off
+  3 vgg w24 d3 ELU                           train    53.6/   37.6/   30.5 1.76x 1.23x | infer   15.3/  11.6/  10.7 1.42x 1.08x | err 4e-07/1e-06 tune  0.6s patched 14 oneDNN on
+  4 vgg w16 d2 Mish                          train    40.7/   31.3/   18.5 2.20x 1.69x | infer   13.1/  10.6/   5.7 2.30x 1.87x | err 2e-07/9e-07 tune  0.4s patched 10 oneDNN on
+  5 vgg w32 d3 SiLU                          train    72.4/   44.8/   40.0 1.81x 1.12x | infer   17.7/  13.6/  13.8 1.28x 0.99x | err 3e-07/1e-06 tune  0.8s patched 14 oneDNN off
+  6 vgg w16 d4 GELU                          train    75.1/   50.8/   46.1 1.63x 1.10x | infer   19.0/  15.0/  14.8 1.28x 1.01x | err 3e-07/1e-06 tune  0.9s patched 18 oneDNN on
+  7 vgg w32 d1 Hardswish                     train    28.5/   14.6/   12.8 2.23x 1.14x | infer    6.5/   3.8/   3.9 1.65x 0.98x | err 2e-07/4e-07 tune  0.3s patched 6 oneDNN off
+  8 resnet Block w16 n2                      train   283.8/  123.9/  109.9 2.58x 1.13x | infer   35.6/  37.5/  41.7 0.86x 0.86x | err 2e-07/1e-06 tune  2.5s patched 22 oneDNN on
+  9 resnet Block w16 n3                      train   340.9/  163.0/  144.5 2.36x 1.13x | infer   50.7/  47.2/  39.0 1.30x 1.21x | err 3e-07/2e-06 tune  3.2s patched 32 oneDNN on
+ 10 resnet Block w32 n2                      train   352.2/  259.7/  225.0 1.57x 1.15x | infer   76.1/  75.0/  64.0 1.19x 1.17x | err 5e-07/7e-07 tune  4.4s patched 22 oneDNN on
+ 11 resnet Block w16 n2 stem7                train   325.4/  136.2/  116.4 2.80x 1.17x | infer   38.4/  43.2/  30.3 1.27x 1.27x | err 3e-07/6e-07 tune  2.9s patched 22 oneDNN on
+ 12 resnet Bott w32 n2                       train   195.9/  102.4/   93.1 2.10x 1.10x | infer   46.2/  24.7/  24.9 1.86x 0.99x | err 2e-07/0e+00 tune  2.5s patched 30 oneDNN off
+ 13 resnet Bott w32 n3                       train   244.2/  133.6/  117.7 2.07x 1.13x | infer   64.0/  31.7/  31.9 2.01x 1.00x | err 5e-07/0e+00 tune  2.8s patched 44 oneDNN off
+ 14 resnet Bott w64 n2                       train   412.1/  170.5/  158.2 2.61x 1.08x | infer   77.1/  48.2/  46.6 1.66x 1.03x | err 6e-07/0e+00 tune  4.5s patched 30 oneDNN off
+ 15 resnet Block w24 n3 stem7                train   318.2/  277.0/  229.3 1.39x 1.21x | infer   81.7/  79.0/  57.5 1.42x 1.37x | err 8e-07/1e-06 tune  4.0s patched 32 oneDNN on
+ 16 mbv2 w8 e2 k3 ReLU6                      train   130.5/  102.9/   81.5 1.60x 1.26x | infer   36.9/  28.0/  22.0 1.68x 1.27x | err 3e-07/9e-07 tune  1.5s patched 36 oneDNN on
+ 17 mbv2 w16 e4 k3 ReLU6                     train   339.8/  283.9/  159.6 2.13x 1.78x | infer   78.3/  84.8/  48.1 1.63x 1.63x | err 3e-07/3e-03 tune  3.8s patched 36 oneDNN on
+ 18 mbv2 w16 e6 k3 ReLU6                     train   451.1/  410.8/  225.7 2.00x 1.82x | infer   97.3/ 123.8/  59.5 1.63x 1.63x | err 3e-07/2e-06 tune  5.3s patched 36 oneDNN on
+ 19 mbv2 w16 e4 k5 ReLU6                     train   416.2/  380.5/  292.7 1.42x 1.30x | infer   79.7/ 108.2/  65.2 1.22x 1.22x | err 9e-07/2e-03 tune  5.6s patched 36 oneDNN on
+ 20 mbv2 w16 e4 k3 Hardswish                 train   344.8/  292.5/  172.3 2.00x 1.70x | infer   77.5/  86.2/  49.7 1.56x 1.56x | err 5e-07/9e-07 tune  3.9s patched 48 oneDNN on
+ 21 mbv2 w24 e4 k3 SiLU                      train   476.7/  469.6/  254.6 1.87x 1.84x | infer  116.6/ 146.7/  75.0 1.56x 1.56x | err 1e-06/6e-07 tune  5.6s patched 48 oneDNN on
+ 22 mbv2 w16 e3 k5 Hardswish                 train   330.4/  310.5/  254.0 1.30x 1.22x | infer   65.9/  87.6/  54.3 1.21x 1.21x | err 5e-07/8e-07 tune  4.6s patched 48 oneDNN on
+
+SLICE 0-23: 23 ok | train geomean 1.90x vs default, 1.27x vs best torch setting (min 1.08x, max 1.84x, 0 slower than best torch) | infer geomean 1.46x / 1.19x | failures/mismatches: []
+
+ 23 mbv2 w32 e2 k3 ReLU6                     train   416.8/  329.9/  199.5 2.09x 1.65x | infer   88.0/  93.6/  53.7 1.64x 1.64x | err 8e-07/1e-06 tune  4.4s patched 36 oneDNN on
+ 24 mobilenet v1 w16                         train   126.8/  101.0/   63.8 1.99x 1.58x | infer   28.7/  27.9/  19.0 1.51x 1.47x | err 4e-07/1e-06 tune  1.4s patched 20 oneDNN on
+ 25 convnext c16 n1 k7 GELU                  train    21.8/   23.8/   17.3 1.26x 1.26x | infer    5.1/   6.1/   4.8 1.05x 1.05x | err 2e-07/3e-07 tune  0.3s patched 7 oneDNN on
+ 26 convnext c16 n2 k7 GELU                  train    34.1/   41.0/   28.8 1.19x 1.19x | infer    7.8/  11.1/   8.0 0.97x 0.97x | err 0e+00/0e+00 tune  0.5s patched 11 oneDNN on
+ 27 convnext c24 n2 k5 GELU                  train    37.0/   44.4/   30.6 1.21x 1.21x | infer    8.7/  11.3/   8.7 1.00x 1.00x | err 2e-07/2e-07 tune  0.5s patched 11 oneDNN on
+ 28 convnext c16 n2 k7 SiLU                  train    33.3/   39.7/   28.0 1.19x 1.19x | infer    8.4/  11.0/  10.0 0.85x 0.85x | err 2e-07/2e-07 tune  0.5s patched 11 oneDNN on
+ 29 convnext c32 n1 k3 GELU                  train    23.9/   27.0/   15.1 1.58x 1.58x | infer    5.8/   6.3/   4.8 1.20x 1.20x | err 2e-07/1e-07 tune  0.3s patched 7 oneDNN off
+ 30 convnext c16 n3 k7 Mish                  train    53.3/   63.2/   39.4 1.35x 1.35x | infer   14.3/  19.0/  10.9 1.32x 1.32x | err 2e-07/2e-07 tune  0.7s patched 15 oneDNN on
+ 31 squeezenet sq8 e16 n2                    train    54.7/   31.2/   27.2 2.01x 1.15x | infer   15.8/   7.1/   7.4 2.12x 0.96x | err 2e-07/0e+00 tune  0.8s patched 9 oneDNN off
+ 32 squeezenet sq8 e16 n3                    train    77.2/   42.3/   36.8 2.10x 1.15x | infer   21.8/   9.9/  10.0 2.18x 0.99x | err 2e-07/0e+00 tune  0.8s patched 12 oneDNN off
+ 33 squeezenet sq16 e32 n2                   train    72.5/   47.3/   43.3 1.67x 1.09x | infer   21.9/  12.7/  12.8 1.71x 0.99x | err 2e-07/0e+00 tune  1.1s patched 9 oneDNN off
+ 34 shufflenet c32 g2 n2                     train    78.4/   69.8/   60.4 1.30x 1.16x | infer   22.1/  18.3/  17.5 1.26x 1.04x | err 2e-07/5e-07 tune  1.1s patched 16 oneDNN on
+ 35 shufflenet c48 g3 n2                     train   105.8/   92.9/   74.6 1.42x 1.24x | infer   27.9/  26.6/  23.0 1.21x 1.16x | err 1e-07/2e-07 tune  1.4s patched 16 oneDNN on
+ 36 shufflenet c64 g4 n3                     train   195.2/  167.1/  125.3 1.56x 1.33x | infer   51.5/  50.1/  39.5 1.30x 1.27x | err 3e-07/3e-07 tune  2.5s patched 22 oneDNN on
+ 37 shufflenet c32 g4 n1                     train    43.0/   40.0/   35.4 1.22x 1.13x | infer   12.9/  10.4/  10.4 1.24x 1.01x | err 2e-07/3e-07 tune  0.6s patched 10 oneDNN on
+ 38 densenet g8 n3                           train   175.7/   86.5/   50.2 3.50x 1.72x | infer   20.5/  23.9/  16.2 1.27x 1.27x | err 3e-07/6e-07 tune  1.4s patched 10 oneDNN on
+ 39 densenet g12 n4                          train   414.9/  165.9/   88.5 4.69x 1.87x | infer   34.5/  53.6/  26.5 1.30x 1.30x | err 5e-07/5e-07 tune  3.1s patched 12 oneDNN on
+ 40 densenet g8 n5                           train   348.2/  165.3/   91.6 3.80x 1.80x | infer   37.2/  46.8/  29.7 1.25x 1.25x | err 1e-07/3e-07 tune  2.8s patched 14 oneDNN on
+ 41 densenet g16 n3                          train   322.1/  126.3/   79.0 4.08x 1.60x | infer   26.4/  40.7/  23.8 1.11x 1.11x | err 3e-07/5e-07 tune  2.5s patched 10 oneDNN on
+ 42 unet c8 convT max bn                     train   115.7/   62.2/   53.0 2.18x 1.17x | infer   23.3/  16.0/  14.3 1.63x 1.12x | err 2e-07/2e-07 tune  1.1s patched 26 oneDNN on
+ 43 unet c16 convT max bn                    train   207.7/  108.7/   81.4 2.55x 1.33x | infer   34.5/  31.8/  24.1 1.43x 1.32x | err 3e-07/5e-07 tune  1.9s patched 26 oneDNN on
+ 44 unet c8 convT4 max bn                    train   118.0/   64.9/   55.8 2.11x 1.16x | infer   25.2/  17.1/  15.8 1.59x 1.08x | err 2e-07/2e-07 tune  1.1s patched 24 oneDNN on
+ 45 unet c8 bilinear max bn                  train   115.7/   65.2/   54.2 2.14x 1.20x | infer   24.4/  18.1/  14.8 1.65x 1.22x | err 2e-07/3e-07 tune  1.1s patched 26 oneDNN on
+
+SLICE 23-46: 23 ok | train geomean 1.91x vs default, 1.33x vs best torch setting (min 1.09x, max 1.87x, 0 slower than best torch) | infer geomean 1.35x / 1.14x | failures/mismatches: []
+
+ 46 unet c8 nearest avg bn                   train   111.2/   63.7/   53.2 2.09x 1.20x | infer   23.4/  17.5/  14.3 1.64x 1.22x | err 2e-07/2e-07 tune  1.1s patched 26 oneDNN on
+ 47 unet c8 ps max bn                        train   107.8/   60.5/   52.7 2.04x 1.15x | infer   21.0/  15.5/  14.5 1.45x 1.07x | err 2e-07/0e+00 tune  1.1s patched 26 oneDNN on
+ 48 unet c8 convT max in                     train   120.2/   67.7/   48.6 2.47x 1.39x | infer   28.6/  20.6/  15.4 1.86x 1.34x | err 9e-07/3e-07 tune  1.1s patched 26 oneDNN on
+ 49 unet c8 convT max gn                     train   111.8/   60.3/   47.9 2.33x 1.26x | infer   23.5/  15.9/  14.2 1.66x 1.12x | err 7e-07/6e-07 tune  1.0s patched 16 oneDNN on
+ 50 ae c16 z32 ReLU                          train    42.1/   28.4/   22.4 1.88x 1.27x | infer   12.7/   5.5/   5.3 2.38x 1.03x | err 3e-07/0e+00 tune  0.7s patched 6 oneDNN off
+ 51 vae c16 z32 ReLU                         train    48.0/   34.0/   27.0 1.78x 1.26x | infer   14.5/   6.7/   6.6 2.20x 1.02x | err 2e-07/0e+00 tune  0.5s patched 7 oneDNN off
+ 52 ae c32 z64 LeakyReLU                     train    79.1/   57.0/   41.8 1.89x 1.37x | infer   24.0/   9.8/   9.8 2.44x 1.00x | err 8e-07/0e+00 tune  1.1s patched 10 oneDNN off
+ 53 vae c16 z16 ELU                          train    46.1/   31.7/   24.8 1.86x 1.28x | infer   14.9/   7.3/   7.2 2.06x 1.01x | err 4e-07/3e-07 tune  0.4s patched 11 oneDNN off
+ 54 dcgan gen z32 c16 bn                     train    40.9/   23.0/   17.4 2.35x 1.32x | infer   15.1/   3.8/   3.8 4.00x 1.00x | err 4e-07/0e+00 tune  0.4s patched 9 oneDNN off
+ 55 dcgan gen z32 c16 in                     train    43.3/   24.5/   19.1 2.26x 1.28x | infer   16.5/   5.0/   5.1 3.23x 0.98x | err 5e-07/0e+00 tune  0.4s patched 9 oneDNN off
+ 56 dcgan gen z64 c32 bn                     train    77.0/   41.5/   33.0 2.33x 1.26x | infer   29.9/   7.9/   7.9 3.78x 1.00x | err 5e-07/0e+00 tune  0.8s patched 9 oneDNN off
+ 57 dcgan disc c16 bn LeakyReLU              train    26.4/   19.2/   14.9 1.77x 1.29x | infer    5.9/   3.7/   3.7 1.59x 0.99x | err 2e-06/0e+00 tune  0.4s patched 9 oneDNN off
+ 58 dcgan disc c16 in LeakyReLU              train    28.0/   20.4/   16.0 1.75x 1.28x | infer    7.0/   4.5/   4.5 1.55x 1.00x | err 6e-07/8e-07 tune  0.3s patched 9 oneDNN off
+ 59 dcgan disc c32 bn SiLU                   train    47.1/   35.7/   31.5 1.50x 1.13x | infer   11.9/   8.7/   8.7 1.37x 1.00x | err 3e-06/0e+00 tune  0.7s patched 9 oneDNN off
+ 60 mlp d64 h128 bn ReLU drop0.0             train    12.7/   10.6/    7.4 1.72x 1.45x | infer    2.6/   1.1/   1.1 2.41x 1.02x | err 3e-07/0e+00 tune  0.2s patched 7 oneDNN off
+ 61 mlp d64 h256 bn Mish drop0.2             train    27.5/   25.0/   15.6 1.76x 1.60x | infer    7.1/   4.9/   3.6 1.98x 1.36x | err 6e-07/4e-07 tune  0.3s patched 9 oneDNN on
+ 62 mlp d128 h256 ln GELU drop0.1            train    24.3/   21.7/   14.8 1.65x 1.47x | infer    4.6/   3.7/   4.2 1.12x 0.90x | err 6e-07/0e+00 tune  0.3s patched 7 oneDNN on
+ 63 mlp d64 h128 none ELU drop0.5            train    12.7/   10.7/    8.2 1.55x 1.31x | infer    2.8/   1.3/   1.6 1.78x 0.84x | err 5e-07/0e+00 tune  0.1s patched 7 oneDNN on
+ 64 mlp d256 h512 bn LeakyReLU drop0.3       train    45.1/   40.5/   30.6 1.47x 1.32x | infer   10.0/   6.6/   7.5 1.34x 0.88x | err 1e-06/0e+00 tune  0.6s patched 9 oneDNN on
+ 65 mlp d32 h64 ln SiLU drop0.0              train    10.4/    8.5/    5.8 1.77x 1.45x | infer    2.1/   0.9/   0.9 2.27x 1.00x | err 3e-07/0e+00 tune  0.1s patched 7 oneDNN off
+ 66 mlp d128 h128 bn Tanh drop0.0            train    13.2/   11.1/    8.2 1.62x 1.36x | infer    2.9/   1.2/   1.2 2.41x 0.99x | err 3e-07/0e+00 tune  0.1s patched 11 oneDNN off
+ 67 mlp d64 h256 bn Sigmoid drop0.0          train    18.7/   16.2/   12.6 1.49x 1.29x | infer    4.9/   2.8/   2.8 1.77x 1.00x | err 6e-07/0e+00 tune  0.2s patched 9 oneDNN off
+ 68 mlp d128 h512 ln Hardswish drop0.1       train    40.3/   36.7/   25.8 1.57x 1.43x | infer    8.7/   5.1/   6.5 1.34x 0.78x | err 7e-07/0e+00 tune  0.4s patched 7 oneDNN on
+
+SLICE 46-69: 23 ok | train geomean 1.84x vs default, 1.32x vs best torch setting (min 1.13x, max 1.60x, 0 slower than best torch) | infer geomean 1.96x / 1.02x | failures/mismatches: []
+
+ 69 mlp d512 h512 bn ReLU drop0.5            train    57.4/   50.7/   38.2 1.50x 1.33x | infer   12.1/   6.9/   8.4 1.43x 0.82x | err 1e-06/0e+00 tune  0.6s patched 7 oneDNN on
+ 70 mlp d16 h32 none Softplus drop0.0        train     7.5/    5.7/    3.9 1.90x 1.45x | infer    1.6/   0.7/   0.7 2.41x 0.99x | err 2e-07/0e+00 tune  0.1s patched 7 oneDNN off
+ 71 mlp d256 h256 ln Mish drop0.2            train    29.8/   27.3/   16.0 1.86x 1.70x | infer    7.8/   5.3/   4.2 1.86x 1.27x | err 6e-07/5e-07 tune  0.3s patched 7 oneDNN on
+ 72 cnn1d c16 k3 n2 L256                     train    16.4/   11.3/    9.0 1.83x 1.26x | infer    4.2/   1.9/   1.8 2.30x 1.05x | err 3e-07/0e+00 tune  0.2s patched 5 oneDNN off
+ 73 cnn1d c32 k5 n2 L512                     train    30.2/   22.5/   19.8 1.53x 1.13x | infer    7.7/   5.5/   5.4 1.44x 1.02x | err 2e-07/0e+00 tune  0.5s patched 5 oneDNN off
+ 74 cnn1d c16 k9 n1 L1024                    train    21.6/   11.1/    9.4 2.30x 1.18x | infer    4.1/   2.2/   2.3 1.77x 0.97x | err 2e-07/0e+00 tune  0.3s patched 3 oneDNN off
+ 75 cnn1d c32 k3 n3 L256                     train    28.8/   21.5/   17.9 1.61x 1.20x | infer    7.7/   4.4/   4.4 1.72x 0.99x | err 4e-07/0e+00 tune  0.4s patched 7 oneDNN off
+ 76 cnn1d c16 k7 n2 L2048                    train   123.6/   39.2/   37.4 3.31x 1.05x | infer   11.9/  10.2/  10.3 1.15x 0.99x | err 2e-07/0e+00 tune  1.4s patched 5 oneDNN off
+ 77 cnn1d c8 k5 n3 L128                      train    17.6/   11.4/    8.0 2.20x 1.42x | infer    4.4/   1.5/   1.4 3.18x 1.06x | err 1e-07/0e+00 tune  0.2s patched 7 oneDNN off
+ 78 tcn dilated c16 n3 k3                    train    23.7/   17.2/   14.4 1.64x 1.19x | infer    7.2/   4.4/   4.4 1.63x 1.01x | err 1e-07/0e+00 tune  0.4s patched 5 oneDNN off
+ 79 tcn dilated c32 n4 k3                    train    39.2/   33.7/   30.6 1.28x 1.10x | infer   13.0/  11.0/  11.0 1.18x 1.00x | err 2e-07/0e+00 tune  0.8s patched 6 oneDNN off
+ 80 tcn dilated c16 n3 k5                    train    27.6/   20.9/   18.4 1.50x 1.14x | infer    7.4/   5.4/   5.4 1.36x 1.00x | err 1e-07/0e+00 tune  0.5s patched 5 oneDNN off
+ 81 lstm h32 l1                              train    14.1/   36.6/   12.5 1.13x 1.13x | infer    3.6/   5.8/   3.6 1.00x 1.00x | err 3e-07/1e-07 tune  0.4s patched 1 oneDNN on
+ 82 lstm h64 l2                              train    53.3/   89.0/   48.7 1.09x 1.09x | infer   11.2/  16.4/  11.2 1.00x 1.00x | err 3e-07/4e-08 tune  1.1s patched 1 oneDNN on
+ 83 gru h32 l1                               train    46.9/   37.0/   35.8 1.31x 1.03x | infer   14.8/   5.4/   5.8 2.55x 0.93x | err 2e-07/0e+00 tune  0.7s patched 1 oneDNN off
+ 84 gru h64 l2 bi                            train   209.9/  171.6/  162.9 1.29x 1.05x | infer   64.1/  29.5/  30.1 2.13x 0.98x | err 6e-07/0e+00 tune  3.0s patched 1 oneDNN off
+ 85 rnn h32 l1                               train    25.0/   15.9/   14.3 1.75x 1.11x | infer   10.9/   2.2/   2.2 5.01x 1.01x | err 2e-07/0e+00 tune  0.3s patched 1 oneDNN off
+ 86 lstm h32 l1 bi                           train    23.4/   69.5/   20.7 1.13x 1.13x | infer    6.1/  11.1/   6.1 1.00x 1.00x | err 4e-07/8e-08 tune  0.7s patched 1 oneDNN on
+ 87 gpt V500 d64 h4 n2 ln gelu               train    54.4/   47.7/   35.7 1.52x 1.34x | infer   13.3/   7.7/   7.6 1.75x 1.02x | err 4e-07/0e+00 tune  0.7s patched 10 oneDNN off
+ 88 gpt V1000 d128 h4 n2 ln gelu             train   103.1/   88.4/   68.6 1.50x 1.29x | infer   26.3/  16.1/  16.3 1.62x 0.99x | err 4e-07/0e+00 tune  1.4s patched 10 oneDNN off
+ 89 gpt V500 d64 h4 n4 ln relu               train    86.0/   73.7/   54.1 1.59x 1.36x | infer   23.5/  13.4/  13.3 1.77x 1.01x | err 4e-07/0e+00 tune  0.9s patched 18 oneDNN off
+ 90 gpt V1000 d64 h4 n2 rms swiglu           train    63.4/   55.2/   46.3 1.37x 1.19x | infer   17.6/  10.0/  12.5 1.41x 0.80x | err 3e-07/0e+00 tune  0.8s patched 17 oneDNN on
+ 91 gpt V500 d128 h8 n2 rms swiglu           train   146.3/  133.8/  111.8 1.31x 1.20x | infer   41.1/  28.9/  34.2 1.20x 0.84x | err 4e-07/0e+00 tune  2.1s patched 17 oneDNN on
+
+SLICE 69-92: 23 ok | train geomean 1.57x vs default, 1.21x vs best torch setting (min 1.03x, max 1.70x, 0 slower than best torch) | infer geomean 1.68x / 0.98x | failures/mismatches: []
+
+ 92 gpt V2000 d64 h2 n1 ln gelu              train    70.4/   61.8/   51.9 1.36x 1.19x | infer   16.5/  10.5/  10.4 1.58x 1.00x | err 3e-07/0e+00 tune  1.0s patched 6 oneDNN off
+ 93 gpt V500 d96 h6 n3 rms gelu              train   109.4/   93.2/   74.8 1.46x 1.25x | infer   29.0/  17.8/  21.5 1.35x 0.83x | err 5e-07/0e+00 tune  1.4s patched 21 oneDNN off
+ 94 gpt V1000 d32 h2 n2 ln relu              train    74.8/   67.2/   57.9 1.29x 1.16x | infer   21.4/  13.5/  13.3 1.61x 1.02x | err 3e-07/0e+00 tune  1.1s patched 10 oneDNN off
+ 95 nn.TransformerEncoder d64 n2             train    35.9/   31.4/   24.7 1.45x 1.27x | infer   17.6/   5.8/   5.7 3.07x 1.01x | err 2e-07/0e+00 tune  0.4s patched 10 oneDNN off
+ 96 nn.TransformerEncoder d128 n2            train    56.5/   50.7/   37.7 1.50x 1.35x | infer   22.4/   9.5/   9.1 2.45x 1.04x | err 2e-07/0e+00 tune  0.7s patched 10 oneDNN off
+ 97 nn.TransformerEncoder d32 n3             train    40.6/   34.9/   26.5 1.53x 1.31x | infer   17.2/   5.5/   5.6 3.10x 0.99x | err 2e-07/0e+00 tune  0.5s patched 15 oneDNN off
+ 98 vit d32 h2 n2 p8                         train    34.5/   27.9/   20.2 1.71x 1.38x | infer    9.4/   4.5/   4.5 2.09x 1.00x | err 4e-07/0e+00 tune  0.4s patched 10 oneDNN off
+ 99 vit d64 h4 n2 p8                         train    44.4/   36.7/   26.1 1.70x 1.41x | infer   11.8/   5.6/   5.6 2.10x 0.99x | err 6e-07/0e+00 tune  0.6s patched 10 oneDNN off
+100 vit d64 h4 n3 p4                         train    96.2/   77.9/   63.1 1.53x 1.24x | infer   27.5/  17.6/  17.6 1.56x 1.00x | err 8e-07/0e+00 tune  1.3s patched 14 oneDNN off
+101 vit d32 h2 n1 p4                         train    28.2/   22.0/   17.1 1.65x 1.29x | infer    7.7/   4.0/   4.0 1.94x 1.00x | err 7e-07/0e+00 tune  0.4s patched 6 oneDNN off
+102 recsys mlp u1000 d16                     train     9.4/    8.6/    6.2 1.51x 1.37x | infer    1.6/   0.7/   0.7 2.11x 0.99x | err 2e-07/0e+00 tune  0.1s patched 4 oneDNN off
+103 recsys mlp u5000 d32                     train    16.3/   15.6/    9.7 1.68x 1.60x | infer    1.9/   1.1/   1.1 1.74x 0.98x | err 1e-07/0e+00 tune  0.1s patched 4 oneDNN off
+104 recsys mlp u200 d8                       train     7.9/    7.1/    6.4 1.24x 1.11x | infer    1.3/   0.7/   0.7 1.89x 1.04x | err 1e-07/0e+00 tune  0.1s patched 4 oneDNN off
+105 siamese c8 cos                           train    22.7/   14.9/   12.5 1.82x 1.20x | infer    7.9/   3.3/   3.4 2.35x 0.97x | err 1e-07/0e+00 tune  0.3s patched 6 oneDNN off
+106 siamese c16 cos                          train    26.5/   18.9/   16.5 1.61x 1.15x | infer    9.0/   4.6/   4.7 1.90x 0.98x | err 6e-08/0e+00 tune  0.4s patched 6 oneDNN off
+107 siamese c8 norm                          train    23.2/   15.1/   13.0 1.79x 1.16x | infer    8.1/   3.6/   3.7 2.20x 0.98x | err 1e-07/0e+00 tune  0.3s patched 6 oneDNN off
+108 super-res c16 ps                         train    37.2/   18.4/   11.9 3.13x 1.55x | infer    4.6/   4.5/   3.0 1.54x 1.52x | err 5e-07/2e-07 tune  0.3s patched 3 oneDNN on
+109 super-res c32 ps                         train    49.4/   29.7/   20.2 2.44x 1.47x | infer    7.2/   8.8/   5.1 1.41x 1.41x | err 5e-07/3e-07 tune  0.5s patched 3 oneDNN on
+110 super-res c16 bicubic                    train    34.9/   20.4/   13.8 2.53x 1.48x | infer    5.4/   5.4/   3.6 1.51x 1.51x | err 6e-07/4e-07 tune  0.3s patched 3 oneDNN on
+111 super-res c16 bilinear                   train    33.1/   19.2/   12.4 2.68x 1.55x | infer    4.9/   4.8/   3.4 1.44x 1.40x | err 4e-07/2e-07 tune  0.3s patched 3 oneDNN on
+112 deeplab-ish dilation 3                   train    44.5/   28.0/   24.0 1.86x 1.17x | infer    9.7/   7.1/   7.0 1.38x 1.02x | err 3e-07/0e+00 tune  0.7s patched 8 oneDNN off
+113 deeplab-ish dilation 4                   train    44.1/   27.8/   24.0 1.84x 1.16x | infer    9.8/   7.2/  12.3 0.80x 0.59x | err 3e-07/0e+00 tune  0.5s patched 8 oneDNN off
+114 global-pool bigger (adaptive 3x3)        train    11.4/    7.9/    6.5 1.77x 1.23x | infer    3.0/   1.1/   1.1 2.73x 1.01x | err 6e-07/0e+00 tune  0.2s patched 4 oneDNN off
+
+SLICE 92-115: 23 ok | train geomean 1.74x vs default, 1.30x vs best torch setting (min 1.11x, max 1.60x, 0 slower than best torch) | infer geomean 1.83x / 1.04x | failures/mismatches: []
+

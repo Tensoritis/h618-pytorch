@@ -161,3 +161,86 @@ def unpatch(model):
     for m in model.modules():
         if hasattr(m, "_h618_elem3_orig"):
             m.__dict__.pop("forward", None); del m._h618_elem3_orig
+
+
+# ---------------------------------------------------------------------------------------------- data loading
+def augment_u8(images, crop=None, pad=0, flip_p=0.0, mean=(0.0,), std=(1.0,), nhwc=False, generator=None, scale255=True):
+    """Random crop (with zero padding) + horizontal flip + (x/255 - mean)/std for a uint8 batch, in one pass.
+    images: uint8 [N,C,H,W] (or [N,H,W,C] with nhwc=True). crop: output (h, w), default = input size.
+    Same as torchvision's RandomCrop(crop, padding=pad) -> RandomHorizontalFlip(flip_p) -> ToTensor -> Normalize, per image.
+    Returns float32 [N,C,h,w]."""
+    if nhwc:
+        N, H, W, C = images.shape
+    else:
+        N, C, H, W = images.shape
+    oh, ow = (H, W) if crop is None else ((crop, crop) if isinstance(crop, int) else tuple(crop))
+    dy = torch.randint(0, H + 2 * pad - oh + 1, (N,), generator=generator, dtype=torch.int32)
+    dx = torch.randint(0, W + 2 * pad - ow + 1, (N,), generator=generator, dtype=torch.int32)
+    flip = (torch.rand(N, generator=generator) < flip_p).to(torch.uint8)
+    m = torch.as_tensor(mean, dtype=torch.float32).expand(C).contiguous(); s = torch.as_tensor(std, dtype=torch.float32).expand(C).contiguous()
+    scale = (1.0 / ((255.0 if scale255 else 1.0) * s)).contiguous(); bias = (-m / s).contiguous()
+    if not available() or images.dtype != torch.uint8:
+        return _augment_ref(images, oh, ow, pad, dy, dx, flip, scale, bias, nhwc)
+    images = images.contiguous(); out = torch.empty(N, C, oh, ow)
+    rc = _load().h618_augment_u8(ctypes.c_void_p(images.data_ptr()), _p(out), N, C, H, W, oh, ow, pad, _p(dy), _p(dx), _p(flip), _p(scale), _p(bias), int(nhwc), NTHREADS)
+    if rc != 0:
+        raise RuntimeError("augment_u8 failed (%d)" % rc)
+    return out
+
+
+def _augment_ref(images, oh, ow, pad, dy, dx, flip, scale, bias, nhwc):
+    """Plain torch implementation (also the test oracle)."""
+    x = images.permute(0, 3, 1, 2) if nhwc else images
+    N, C, H, W = x.shape
+    xp = F.pad(x.float(), (pad, pad, pad, pad))
+    out = torch.empty(N, C, oh, ow)
+    for n in range(N):
+        im = xp[n, :, int(dy[n]):int(dy[n]) + oh, int(dx[n]):int(dx[n]) + ow]
+        out[n] = im.flip(-1) if flip[n] else im
+    return out * scale.view(1, -1, 1, 1) + bias.view(1, -1, 1, 1)
+
+
+class U8Loader:
+    """Batches from uint8 image tensors with the crop/flip/normalize fused into one NEON pass.
+
+        loader = U8Loader(images_u8, labels, batch_size=128, shuffle=True, crop=32, pad=4, flip_p=0.5,
+                          mean=(0.4914, 0.4822, 0.4465), std=(0.247, 0.243, 0.261))
+        for xb, yb in loader: ...        # xb float32 [B,3,32,32], yb int64
+
+    Picking the batch rows is one index_select on the uint8 data (4x less memory traffic than float), and the
+    augmentation is the only pass over the pixels. prefetch=True builds the next batch on a helper thread."""
+
+    def __init__(self, images, labels, batch_size, shuffle=True, crop=None, pad=0, flip_p=0.0, mean=(0.0,), std=(1.0,), nhwc=False, drop_last=False,
+                 prefetch=False, generator=None):
+        assert images.dtype == torch.uint8 and len(images) == len(labels)
+        self.images, self.labels, self.bs, self.shuffle, self.drop_last, self.prefetch = images, labels, batch_size, shuffle, drop_last, prefetch
+        self.kw = dict(crop=crop, pad=pad, flip_p=flip_p, mean=mean, std=std, nhwc=nhwc, generator=generator); self.gen = generator
+
+    def __len__(self):
+        n = len(self.images)
+        return n // self.bs if self.drop_last else (n + self.bs - 1) // self.bs
+
+    def _batches(self):
+        n = len(self.images); order = torch.randperm(n, generator=self.gen) if self.shuffle else torch.arange(n)
+        for i in range(0, n, self.bs):
+            idx = order[i:i + self.bs]
+            if len(idx) < self.bs and self.drop_last:
+                return
+            yield augment_u8(self.images.index_select(0, idx), **self.kw), self.labels.index_select(0, idx)
+
+    def __iter__(self):
+        if not self.prefetch:
+            yield from self._batches(); return
+        import queue, threading
+        q = queue.Queue(maxsize=2); done = object()
+        def work():
+            try:
+                for b in self._batches(): q.put(b)
+            finally:
+                q.put(done)
+        t = threading.Thread(target=work, daemon=True); t.start()
+        while True:
+            b = q.get()
+            if b is done:
+                return
+            yield b
